@@ -1,70 +1,30 @@
-# Waydroid SSH — Feasibility Project (Closed)
+# Waydroid on Steam Deck OLED
 
-**Final status: CLOSED — NOT FEASIBLE UNDER THE CURRENT REQUIREMENTS AND SECURITY BOUNDARY.**
+This directory contains two deliberately separate projects:
 
-This project investigated whether Android could run on the Steam Deck OLED while Linux Mint and Windows acted as SSH-controlled remote display/input clients. The intended deployment required Waydroid inside a rootless Podman boundary, with no native Waydroid installation, no privileged outer container, no broad host integration and no disruption to SteamOS or existing Deck services.
+1. **[Waydroid SSH — archived feasibility project](./waydroid_SSH/README.md)** — the former remote-display / rootless-container investigation. Closed as not feasible under its original requirements.
+2. **[Waydroid Upstream — local SteamOS project](./waydroid_upstream/README.md)** — the new project: run Waydroid locally on the Steam Deck OLED, beginning with the smallest viable upstream installation and adding Steam integration incrementally.
 
-The audit is complete. This directory is retained as a record of the investigation and its findings, **not as an installation guide or an invitation to continue testing**.
+These are different architectures and must not be conflated. The closure of the former SSH project does not prohibit the new local/native project.
 
-## Documentation
+## Project separation
 
-- **[Final feasibility conclusion](./2.conclusion/WAYDROID-SSH-FEASIBILITY-CONCLUSION.md)** — executive decision, visual architecture schemas, constraint analysis, evidence classification and closure rationale.
-- **[Canonical living feasibility audit — v5.14](./1.audit/WAYDROID-SSH-LIVING-FEASIBILITY-AUDIT.md)** — historical test ledger, source analysis, decisions and final handoff.
-- [Historical audit materials](./1.audit/) — supporting and earlier records retained for traceability.
+| Project | Intended execution | Status |
+|---|---|---|
+| `waydroid_SSH` | Remote control/display from Windows or Linux Mint, rootless Podman boundary | CLOSED — NOT FEASIBLE under original requirements |
+| `waydroid_upstream` | Local Waydroid on Steam Deck OLED / SteamOS | APPROVED ROADMAP — implementation not yet started |
 
-Start with the conclusion for the short version; consult the canonical audit for the underlying evidence and limitations.
+## Engineering baseline
 
-## Intended architecture
+The new project follows the Steam Deck Lab Engineering & Security Baseline:
 
-```text
-REMOTE CLIENTS
-  |-- Linux Mint
-  `-- Windows
-        |
-        | SSH control / remote display
-        v
-STEAM DECK OLED / STEAMOS
-  |
-  v
-Rootless Podman
-  |
-  v
-Inner LXC lifecycle
-  |
-  v
-Waydroid / Android userspace
-  |
-  v
-Target experience was not demonstrated
-```
+- Read-only diagnosis before host changes.
+- Preserve SteamOS stability and existing working services.
+- Least privilege and minimal host integration.
+- No installation, package, kernel, firewall, permission, service or persistent host changes without a separately approved implementation step.
+- Manual start/stop by default; no app autostart.
+- Keep recovery material and project documentation separate from disposable host integration.
+- Record evidence as VERIFIED, DOCUMENTED, REPORTED, PROPOSED or PENDING.
+- Treat SteamOS updates as events requiring detection and recovery, not as something an installer can guarantee surviving.
 
-This diagram describes the intended stack, **not a working deployment**.
-
-## Final conclusion at a glance
-
-The hardware was not the main blocker. The difficulty was the interaction of three layers:
-
-| Constraint | Finding |
-|---|---|
-| **Steam Deck / SteamOS** | Managed host paths, image-based updates, package-manager and trust limitations, and protected host services make the normal host-integrated Waydroid deployment unsuitable for this project's boundary. |
-| **Rootless Podman / nested LXC** | Useful namespace and BinderFS primitives were confirmed, but the nested cgroup2 mount was observed read-only. Host-side cgroup tests did not establish a usable nested LXC lifecycle. |
-| **Waydroid architecture** | The normal manager relies on host-side service integration, LXC, Binder/device preparation, rootfs handling, networking and desktop-session handoff. A compliant end-to-end implementation was not established. |
-
-Some prerequisites were positively tested, while rootfs handling, real Android Binder activity, GPU acceleration, isolated Android networking, Android boot and Mint/Windows remote-client operation remained untested. The decision does **not** claim that every component was experimentally proven impossible. It means that no sufficiently credible, secure and maintainable route was established within the agreed requirements.
-
-## Project boundary and closure
-
-- No native Waydroid installation on SteamOS.
-- No LXC or Waydroid package installation was performed.
-- No privileged outer container, broad host mounts or host namespace sharing as a workaround.
-- No persistent host firewall, forwarding, service, kernel or network changes for this project.
-- Existing Deck services and projects, including Pi-hole and Odysseus, remain protected.
-- The separate LXC-only experimental branch is also closed.
-- Unresolved package provenance and pacman safety issues are historical blockers, not pending tasks.
-- No further experiment is planned under the current requirements.
-
-**Do not resume the former test sequence, retry pacman, install LXC/Waydroid or relax the security boundary.** Reopening requires a materially different architecture or requirement set, documented as a new scope and explicitly approved.
-
----
-
-*Steam Deck Lab — project index and closure notice.*
+Start the new work in [Waydroid Upstream](./waydroid_upstream/README.md).
