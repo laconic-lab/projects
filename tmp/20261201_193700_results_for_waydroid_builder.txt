@@ -1,0 +1,116 @@
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\=== WAYDROID — EXTERNAL BUILD HOST AUDIT ===
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\2026-12-01T19:37:00+01:00
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\=== SYSTEM ===
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\Linux Laco 7.2.7-valve2-2-neptune-72-g31504582a073 #1 SMP PREEMPT_DYNAMIC Fri, 23 Oct 2026 20:44:20 +0000 x86_64 GNU/Linux
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\x86_64
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\glibc 2.43
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\NAME="SteamOS"
+PRETTY_NAME="SteamOS"
+VERSION_CODENAME=holo
+ID=steamos
+ID_LIKE=arch
+ANSI_COLOR="1;35"
+HOME_URL="https://www.steampowered.com/"
+DOCUMENTATION_URL="https://support.steampowered.com/"
+SUPPORT_URL="https://support.steampowered.com/"
+BUG_REPORT_URL="https://support.steampowered.com/"
+LOGO=steamos
+VARIANT_ID=steamdeck
+VERSION_ID=3.9.5
+BUILD_ID=20261023.100
+STEAMOS_DEFAULT_UPDATE_BRANCH=stable
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\=== RESOURCES ===
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\8
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\               total        used        free      shared  buff/cache   available
+Mem:            14Gi       4.3Gi       2.3Gi       590Mi       8.8Gi        10Gi
+Swap:          8.2Gi       405Mi       7.8Gi
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p8  939G  412G  528G  44% /home
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\=== BUILD TOOLS ===
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\gcc           NOT FOUND
+g++           NOT FOUND
+make          NOT FOUND
+cmake         NOT FOUND
+meson         NOT FOUND
+ninja         NOT FOUND
+pkg-config    NOT FOUND
+pkgconf       NOT FOUND
+git           /usr/bin/git
+autoconf      NOT FOUND
+automake      NOT FOUND
+python        /usr/bin/python
+python3       /usr/bin/python3
+cython        NOT FOUND
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\=== TOOL VERSIONS ===
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\Python 3.14.6
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\Python 3.14.6
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\=== PYTHON ABI ===
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\Include: /usr/include/python3.14
+Extension: .cpython-314-x86_64-linux-gnu.so
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\=== RELEVANT PACKAGES ===
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\dbus 1.16.2-1
+dbus-broker 37-3
+dbus-broker-units 37-3
+dbus-units 37-3
+gcc-libs 16.1.1+r346+g4e03491b401d-4
+git 2.55.0-1
+glib2 2.88.2-1
+libcap 2.78-1
+libcap-ng 0.9.3-1
+libseccomp 2.6.0-1
+libtool 2.6.2-1
+libxml2 2.15.4-1.1
+makedumpfile 1.7.9-1
+python 3.14.6-1
+python-aiohappyeyeballs 2.6.1-4
+python-aiohttp 3.13.5-1
+python-aiosignal 1.4.0-3
+python-anyio 4.14.2-1
+python-attrs 26.1.0-1
+python-cairo 1.29.0-2
+python-capng 0.9.3-1
+python-certifi 2026.06.17-1
+python-click 8.3.3-1
+python-crcmod 1.7-9
+python-dbus 1.4.0-2
+python-dbus-next 0.2.3-8
+python-evdev 1.9.3-1
+python-firewall 2.5.0-1
+python-frozenlist 1.8.0-2
+python-gobject 3.56.3-1
+python-h11 0.16.0-2
+python-hid 1.0.6-5
+python-httpcore 1.0.9-3
+python-httpx 0.28.1-7
+python-idna 3.18-1
+python-minidump 0.0.24-2
+python-multidict 6.7.1-1
+python-progressbar 4.5.0-3
+python-propcache 0.4.1-2
+python-protobuf 35.1-1
+python-psutil 7.2.2-1
+python-pyalsa 1.2.14-2
+python-pyaml 26.7.0-1
+python-pycups 2.0.4-4
+python-pyelftools 0.33-1
+python-pyenchant 3.3.0-2
+python-pygdbmi 0.11.0.0-6
+python-pyxdg 0.28-7
+python-semantic-version 2.10.0-9
+python-sentry_sdk 2.66.0-1
+python-setproctitle 1.3.7-2
+python-typing_extensions 4.16.0-1
+python-urllib3 2.7.0-1
+python-utils 4.0.0-1
+python-yaml 6.0.3-2
+python-yarl 1.23.0-1
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\=== END ===
+]3008;start=c21d47b3-d070-4275-8a64-0afe41e85333;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=command;cwd=/home/deck\Report: /home/deck/Desktop/20261201_193700_results_for_waydroid_builder.txt
+]7;file://Laco/home/deck]3008;end=c21d47b3-d070-4275-8a64-0afe41e85333;exit=success\]3008;start=5b29bedf-719a-4197-abc1-6ec119368127;machineid=df41ac71a60944339a3368c640296f3d;user=deck;hostname=Laco;bootid=3231e274-28ac-440f-9dcc-76b64ef62850;pid=00000000000000095666;type=shell;cwd=/home/deck\[?2004h[1;31mdeck@Laco[0m [1;34m~[0m$ 
