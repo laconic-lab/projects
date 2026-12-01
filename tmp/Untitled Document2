@@ -1,0 +1,322 @@
+
+This is a bootable USB SteamOS recovery image for Steam Deck devices.
+For the most common reinstall actions, see the shortcuts on the Plasma desktop.
+
+Reinstallation tools can also be run in a terminal from:
+        ~/tools/repair_device.sh
+
+To mount the Steam Deck partitions directly in a chroot:
+        ~/tools/repair_device.sh chroot
+
+To make the system partitions writable within the chroot, run:
+        steamos-readonly disable
+
+When your changes are complete, you can reboot the Steam Deck and disconnect the USB device.
+To reboot, choose Restart from the Plasma system menu. Or in this terminal:
+        systemctl reboot
+
+(deck@steamdeck ~)$ echo "=== REPAIR SCRIPT: REMAINING LINES ==="
+nl -ba ~/tools/repair_device.sh | sed -n '280,620p'
+
+echo
+echo "=== REIMAGE WRAPPERS ==="
+for f in ~/tools/factory_reimage.sh ~/tools/repair_reimage.sh; do
+    echo "--- $f ---"
+    cat "$f"
+done
+
+echo
+echo "=== INSTALLER VARIABLES AND ENTRY POINTS ==="
+grep -nE '^(DISK|DISK_SUFFIX|writePartitionTable|writeOS|writeHome|mounted_esp)=|repair_steps|imageroot|finalize_part|case |getopts|Usage|usage|BIOS|reboot|PARTITION' ~/tools/repair_device.sh
+
+echo
+echo "=== TARGET DISK STILL UNMODIFIED ==="
+lsblk -o NAME,PATH,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS /dev/sda /dev/vda
+=== REPAIR SCRIPT: REMAINING LINES ===
+   280      estat "Staging a BIOS update for next boot if necessary"
+   281      # If we included a VENDORED_BIOS_UPDATE directory above, use the newer payload there and point JUPITER_BIOS_DIR to
+   282      # it.  Directory should contain both a newer tool and newer firmware.
+   283      biostool=/usr/bin/jupiter-biosupdate
+   284      if [[ -n $VENDORED_BIOS_UPDATE && -d $VENDORED_BIOS_UPDATE ]]; then
+   285        biostool="$VENDORED_BIOS_UPDATE"/jupiter-biosupdate
+   286        export JUPITER_BIOS_DIR="$VENDORED_BIOS_UPDATE"
+   287      fi
+   288
+   289      # This is cursed, but, we want to stage the capsule in the onboard nvme, which we are booting next
+   290      fix_esp() {
+   291        if [[ -n $mounted_esp ]]; then
+   292          cmd umount -l /esp
+   293          cmd umount -l /boot/efi
+   294          mounted_esp=
+   295        fi
+   296      }
+   297      onexit+=(fix_esp)
+   298      einfo "Mounting new ESP/EFI on /esp /boot/efi for BIOS staging"
+   299      cmd mount "$(diskpart $FS_ESP)" /esp
+   300      cmd mount "$(diskpart $FS_EFI_A)" /boot/efi
+   301      mounted_esp=1
+   302
+   303      if [[ ${FORCEBIOS:-} ]]; then
+   304        "$biostool" --force || "$biostool"
+   305      else
+   306        "$biostool"
+   307      fi
+   308
+   309      fix_esp
+   310    fi
+   311
+   312    # Perform a controller update if updating OS.  OOBE images like this one don't auto-update controllers on boot.
+   313    if [[ $writeOS = 1 ]]; then
+   314      estat "Updating controller firmware if necessary"
+   315      controller_tool="/usr/bin/jupiter-controller-update"
+   316      # If we included a VENDORED_CONTROLLER_UPDATE directory above, use the newer payload and point
+   317      # JUPITER_CONTROLLER_UPDATE_FIRMWARE_DIR to it.  Directory should contain both a newer tool and newer firmware.
+   318      if [[ -n $VENDORED_CONTROLLER_UPDATE && -d $VENDORED_CONTROLLER_UPDATE ]]; then
+   319        controller_tool="$VENDORED_CONTROLLER_UPDATE"/jupiter-controller-update
+   320        export JUPITER_CONTROLLER_UPDATE_FIRMWARE_DIR="$VENDORED_CONTROLLER_UPDATE"
+   321      fi
+   322
+   323      JUPITER_CONTROLLER_UPDATE_IN_OOBE=1 "$controller_tool"
+   324    fi
+   325
+   326    if [[ $writeOS = 1 ]]; then
+   327      # Find rootfs
+   328      rootdevice="$(findmnt -n -o source / )"
+   329      if [[ -z $rootdevice || ! -e $rootdevice ]]; then
+   330        eerr "Could not find USB installer root -- usb hub issue?"
+   331        sleep infinity
+   332        exit 1
+   333      fi
+   334
+   335      # Freeze our rootfs
+   336      estat "Freezing rootfs"
+   337      unset FROZEN
+   338      unfreeze() { [[ -z ${FROZEN-} ]] || fsfreeze -u /; unset FROZEN; }
+   339      onexit+=(unfreeze)
+   340      FROZEN=1
+   341      cmd fsfreeze -f /
+   342
+   343      estat "Imaging OS partition A"
+   344      imageroot "$rootdevice" "$(diskpart $FS_ROOT_A)"
+   345
+   346      estat "Imaging OS partition B"
+   347      imageroot "$rootdevice" "$(diskpart $FS_ROOT_B)"
+   348
+   349      unfreeze
+   350
+   351      estat "Finalizing boot configurations"
+   352      finalize_part A
+   353      finalize_part B
+   354      estat "Finalizing EFI system partition"
+   355      cmd steamos-chroot --no-overlay --disk "$DISK" --partset A -- steamcl-install --flags restricted --force-extra-removable
+   356    fi
+   357  }
+   358
+   359  # drop into the primary OS partset on the device
+   360  #
+   361  chroot_primary()
+   362  {
+   363    partset=$( steamos-chroot --no-overlay --disk "$DISK" --partset "A" -- steamos-bootconf selected-image )
+   364
+   365    estat "Dropping into a chroot on the $partset partition set."
+   366    estat "You can make any needed changes here, and exit when done."
+   367
+   368    # FIXME etc overlay dir might not exist on a fresh install and this will fail
+   369
+   370    cmd steamos-chroot --disk "$DISK" --partset "$partset"
+   371  }
+   372
+   373  # return sanitize state (and echo the current percentage complete)
+   374  # 0 : ready to sanitize
+   375  # 1 : sanitize in progress (echo the current percentage)
+   376  # 2 : drive does not support sanitize
+   377  #
+   378  get_sanitize_progress()
+   379  {
+   380    status=$(nvme sanitize-log "${DISK}" | grep "(SSTAT)" | grep -oEi "(0x)?[[:xdigit:]]+$") || return 2
+   381    [[ $(( status % 8 )) -eq 2 ]] || return 0
+   382
+   383    progress=$(nvme sanitize-log "${DISK}" | grep "(SPROG)" | grep -oEi "(0x)?[[:xdigit:]]+$") || return 2
+   384    echo "sanitize progress: $(( ( progress * 100 )/ 65535 ))%"
+   385    return 1
+   386  }
+   387
+   388  # call nvme sanitize, blockwise, and wait for it to complete.
+   389  #
+   390  sanitize_all()
+   391  {
+   392    sres=0
+   393    get_sanitize_progress || sres=$?
+   394    case $sres in
+   395      0)
+   396        echo
+   397        echo "Warning!"
+   398        echo
+   399        echo "This action irrevocably clears *all* user data from ${DISK}"
+   400        echo "Pausing five seconds in case you didn't mean to do this..."
+   401        sleep 5
+   402        echo "Ok, let's go. Sanitizing ${DISK}:"
+   403        nvme sanitize -a 2 "${DISK}"
+   404        echo "Sanitize action started."
+   405        ;;
+   406      1) echo "An NVME sanitize action is already in progress."
+   407        ;;
+   408      2) # use NVME secure-format since this device does not appear to support sanitize
+   409        nvme format "${DISK}" -n 1 -s 1 -r
+   410        return 0
+   411        ;;
+   412      *) echo "Unexpected result from sanitize-log"
+   413        return $sres
+   414        ;;
+   415    esac
+   416
+   417    while ! get_sanitize_progress ; do
+   418      sleep 5
+   419    done
+   420
+   421    echo "... sanitize done."
+   422  }
+   423
+   424  # print quick list of targets
+   425  #
+   426  help()
+   427  {
+   428    readvar HELPMSG << EOD
+   429  This tool can be used to reinstall or repair your SteamOS installation
+   430
+   431  Possible targets:
+   432      all : permanently destroy all data on the device, and (re)install SteamOS.
+   433      system : repair/reinstall SteamOS on the device's system partitions, preserving user data partitions.
+   434      home : reformat the devices /home and /var partitions, removing games and user data from the device.
+   435      chroot : chroot into to the primary SteamOS partition set.
+   436      sanitize : perform an NVME sanitize operation.
+   437  EOD
+   438    emsg "$HELPMSG"
+   439    if [[ "$EUID" -ne 0 ]]; then
+   440      eerr "Please run as root."
+   441      exit 1
+   442    fi
+   443  }
+   444
+   445  [[ "$EUID" -ne 0 ]] && help
+   446
+   447  writePartitionTable=0
+   448  writeOS=0
+   449  writeHome=0
+   450
+   451  case "${1-help}" in
+   452  all)
+   453    prompt_step "Wipe Device & Install SteamOS" "This action will wipe and (re)install SteamOS on this device.\nThis will permanently destroy all data on your device.\n\nThis cannot be undone.\n\nChoose Proceed only if you wish to wipe and reinstall this device."
+   454    writePartitionTable=1
+   455    writeOS=1
+   456    writeHome=1
+   457    sanitize_all
+   458    repair_steps
+   459    prompt_reboot "Reimaging complete."
+   460    ;;
+   461  system)
+   462    prompt_step "Repair SteamOS" "This action will repair the SteamOS installation on the device, while attempting to preserve your games and personal content.\nSystem customizations may be lost.\n\nChoose Proceed to reinstall SteamOS on your device."
+   463    writeOS=1
+   464    repair_steps
+   465    prompt_reboot "SteamOS reinstall complete."
+   466    ;;
+   467  home)
+   468    prompt_step "Delete local user data" "This action will reformat the home partitions on your device.\nThis will destroy downloaded games and all personal content, including system configuration.\n\nThis action cannot be undone.\n\nChoose Proceed to reformat all user home partitions."
+   469    writeHome=1
+   470    repair_steps
+   471    prompt_reboot "User partitions have been reformatted."
+   472    ;;
+   473  chroot)
+   474    chroot_primary
+   475    ;;
+   476  sanitize)
+   477    prompt_step "Clear and sanitize NVME disk" "This action will kick off an NVME sanitize on the primary drive, irrevocably deleting all user data.\n\nThis action cannot be undone.\n\nChoose Proceed only if you want to remove all data from the current device's primary drive."
+   478    sanitize_all
+   479    ;;
+   480  *)
+   481    help
+   482    ;;
+   483  esac
+   484
+
+=== REIMAGE WRAPPERS ===
+--- /home/deck/tools/factory_reimage.sh ---
+#!/bin/bash
+
+set -euo pipefail
+
+[[ ${EUID-} = 0 ]] || exec sudo -- "$0" "$@"
+
+export POWEROFF=1 # Shutdown rather than reboot as final step
+export NOPROMPT=1 # Don't prompt in general
+export REBOOTPROMPT=0 # Explicit prompt at shutdown/reboot step
+export FORCEBIOS=1 # Pass --force to reflash existing bios if possible
+
+"${BASH_SOURCE[0]%/*}"/repair_device.sh sanitize
+"${BASH_SOURCE[0]%/*}"/repair_device.sh all
+--- /home/deck/tools/repair_reimage.sh ---
+#!/bin/bash
+sudo "${BASH_SOURCE[0]%/*}"/repair_device.sh all
+
+=== INSTALLER VARIABLES AND ENTRY POINTS ===
+17:DISK=/dev/nvme0n1
+18:DISK_SUFFIX=p
+21:# If this exists, use the jupiter-biosupdate binary from this directory, and set JUPITER_BIOS_DIR to this directory when
+23:VENDORED_BIOS_UPDATE=/home/deck/jupiter-bios
+67:readvar PARTITION_TABLE <<END_PARTITION_TABLE
+77:END_PARTITION_TABLE
+142:prompt_reboot()
+145:  local mode="reboot"
+153:    cmd systemctl reboot
+186:imageroot()
+198:finalize_part()
+235:repair_steps()
+239:    echo "$PARTITION_TABLE" | sfdisk "$DISK"
+244:    # in the case we just wrote the partition table, we know we are good and the partitions
+278:  # Stage a BIOS update for next reboot if updating OS. OOBE images like this one don't auto-update the bios on boot.
+280:    estat "Staging a BIOS update for next boot if necessary"
+281:    # If we included a VENDORED_BIOS_UPDATE directory above, use the newer payload there and point JUPITER_BIOS_DIR to
+284:    if [[ -n $VENDORED_BIOS_UPDATE && -d $VENDORED_BIOS_UPDATE ]]; then
+285:      biostool="$VENDORED_BIOS_UPDATE"/jupiter-biosupdate
+286:      export JUPITER_BIOS_DIR="$VENDORED_BIOS_UPDATE"
+298:    einfo "Mounting new ESP/EFI on /esp /boot/efi for BIOS staging"
+303:    if [[ ${FORCEBIOS:-} ]]; then
+344:    imageroot "$rootdevice" "$(diskpart $FS_ROOT_A)"
+347:    imageroot "$rootdevice" "$(diskpart $FS_ROOT_B)"
+352:    finalize_part A
+353:    finalize_part B
+394:  case $sres in
+400:      echo "Pausing five seconds in case you didn't mean to do this..."
+447:writePartitionTable=0
+448:writeOS=0
+449:writeHome=0
+451:case "${1-help}" in
+458:  repair_steps
+459:  prompt_reboot "Reimaging complete."
+464:  repair_steps
+465:  prompt_reboot "SteamOS reinstall complete."
+470:  repair_steps
+471:  prompt_reboot "User partitions have been reformatted."
+
+=== TARGET DISK STILL UNMODIFIED ===
+NAME   PATH       SIZE TYPE FSTYPE LABEL  MOUNTPOINTS
+sda    /dev/sda   7.6G disk
+├─sda1 /dev/sda1   64M part vfat   esp    /esp
+├─sda2 /dev/sda2  128M part vfat   efi    /efi
+├─sda3 /dev/sda3    5G part btrfs  rootfs /
+├─sda4 /dev/sda4  256M part ext4   var    /var
+└─sda5 /dev/sda5    2G part ext4   home   /var/tmp
+                                          /var/log
+                                          /var/lib/systemd/coredump
+                                          /var/lib/steamos-log-submitter
+                                          /var/lib/flatpak
+                                          /var/lib/docker
+                                          /var/cache/pacman
+                                          /srv
+                                          /nix
+                                          /root
+                                          /opt
+                                          /home
+vda    /dev/vda    72G disk
+(deck@steamdeck ~)$
+
