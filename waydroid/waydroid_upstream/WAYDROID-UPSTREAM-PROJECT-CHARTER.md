@@ -1,8 +1,8 @@
 # Waydroid Upstream — Project Charter & Implementation Plan
 
 **Document ID:** WAYDROID-UPSTREAM-CHARTER  
-**Record date:** 2026-11-30  
-**Status:** APPROVED — READ-ONLY AUDIT FIRST  
+**Record date:** 2026-12-01  
+**Status:** PHASE 0 COMPLETE — PHASE 1 READ-ONLY UPSTREAM AUDIT NEXT  
 **Canonical repository directory:** `waydroid/waydroid_upstream/`  
 **Intended Steam Deck project root:** `/home/deck/WaydroidProject`
 
@@ -10,7 +10,11 @@
 
 Install and operate upstream Waydroid locally on the Steam Deck OLED, using Ryan Rudolf's SteamOS Waydroid project as a technical reference while creating our own custom SteamOS integration.
 
-The desired result is an upstream Waydroid runtime that works reliably in Desktop Mode, with a small, understandable and maintainable project-owned integration. We are not adopting Ryan's installer unchanged, and we are not placing Waydroid inside Distrobox or Podman.
+The desired result is an upstream Waydroid runtime that works reliably in Desktop Mode, with a small, understandable and maintainable project-owned integration.
+
+**Platform compatibility is established for this project.** Waydroid has previously worked on Steam Deck/SteamOS using Ryan's procedure. We are not reopening generic Steam Deck compatibility as a feasibility question or making it a project gate. If our implementation fails, first investigate our own installation method, sequencing, configuration, paths, dependencies and integration. A platform-level defect may be investigated if concrete evidence points to one; it is not the default explanation.
+
+The user owns this project's architecture and decisions. Ryan Rudolf's work is reference material for technical knowledge and proven integration ideas only. This project is not a copy of Ryan's project, does not have to follow its installer architecture, and is not constrained by its implementation choices.
 
 The former `waydroid_SSH` remote-display feasibility project is separate and remains archived.
 
@@ -145,38 +149,75 @@ Apply the Steam Deck Lab Engineering & Security Baseline and Project Documentati
 
 ## 7. Roadmap and phase gates
 
-### Phase 0 — Read-only Steam Deck baseline
+### Phase 0 — Read-only Steam Deck baseline (COMPLETE)
 
-Collect:
-- SteamOS version, build and update channel;
-- running kernel and available module/build information;
-- Binder kernel configuration, modules and device nodes;
-- GPU, Mesa, Vulkan and graphics access;
-- Desktop Mode Wayland/compositor/session details;
-- storage capacity and filesystem characteristics;
-- existing Waydroid, LXC, Binder, service, package and script remnants;
-- home-directory storage and candidate data paths;
-- existing backup/recovery state.
+**Inspection period:** 2026-11-30 to 2026-12-01  
+**Device:** Steam Deck OLED, AMD Custom APU 0932  
+**SteamOS:** 3.9.5, stable, build `20261023.100`  
+**Kernel:** `7.2.7-valve2-2-neptune-72`
 
-**Output:** dated baseline report with commands/methods, results and evidence labels.  
-**Restrictions:** no host modifications.
+**Binder baseline VERIFIED:**
+- Kernel config: `# CONFIG_ANDROID_BINDER_IPC is not set`
+- Kernel config: `CONFIG_ANDROID_BINDER_IPC_RUST=y`
+- Kernel config: `CONFIG_ANDROID_BINDER_DEVICES=""`
+- Built-in Rust Binder at `/sys/module/rust_binder`; Binder character-device major 243 in `/proc/devices`; `nodev binder` in `/proc/filesystems`.
+- No BinderFS mount or Binder device nodes at baseline.
 
-### Phase 1 — Upstream and dependency audit
+**Temporary BinderFS test VERIFIED — 2026-12-01 18:39 +0100:** inside a private mount namespace, BinderFS was mounted and all three devices were allocated and opened:
+
+| Device | Major:minor | Result |
+|---|---:|---|
+| `anbox-binder` | `243:1` | Opened; Binder protocol v8 |
+| `anbox-hwbinder` | `243:2` | Opened; Binder protocol v8 |
+| `anbox-vndbinder` | `243:3` | Opened; Binder protocol v8 |
+
+BinderFS was unmounted successfully. Follow-up inspection confirmed no persistent mount or Binder device nodes remained.
+
+**Assessment:** SteamOS's built-in Rust Binder can expose and open the three Binder device interfaces required by the intended Waydroid integration through BinderFS. There is currently no evidence-based reason to install Ryan's external Binder module or build a custom module. This test verifies device creation/opening and protocol version, not a full Android Binder transaction or Waydroid boot.
+
+**Desktop Mode graphics/session VERIFIED:**
+- KDE Plasma Desktop Mode, Wayland (`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-0`).
+- OpenGL direct rendering and acceleration available; AMD Van Gogh via radeonsi; Mesa 26.1.2; OpenGL 4.6 / OpenGL ES 3.2.
+- Vulkan: AMD RADV VANGOGH; Mesa 26.2.0-devel; Vulkan API 1.4.350.
+- These are host graphics findings, not proof of Android-side rendering or acceleration.
+
+**Existing Waydroid remnants VERIFIED — PRESERVE:**
+- `/var/lib/waydroid` exists on the separate `/var` filesystem.
+- It contains an empty `waydroid.log` and a symlink `waydroid -> /home/deck/.local/share/waydroid`; the target is absent (dangling).
+- `/usr/bin/waydroid`, `/usr/lib/waydroid`, `/etc/waydroid`, `/home/deck/.local/share/waydroid`, `/home/deck/.config/waydroid` and `/home/deck/WaydroidProject` were absent at inspection.
+- No matching Waydroid/LXC/Binder packages or Waydroid/LXC systemd units were found in the inspected inventory.
+- `/var` is 230 MB total, approximately 173 MB free at inspection.
+
+Do not delete or repurpose the existing `/var/lib/waydroid` remnant during the audit.
+
+**Storage VERIFIED:**
+- `/home`: ext4, approximately 939 GB total, 528 GB available at inspection.
+- `/var`: separate filesystem, approximately 230 MB total.
+- Upstream Waydroid has an `images_path` configuration/init option, but this alone does not establish that LXC state, configuration, overlays, runtime files and Android persistent data can all be relocated. Audit each path independently.
+
+**Phase 0 conclusion:** the baseline is complete. Built-in Rust Binder successfully created and opened the three expected BinderFS devices, the host Desktop Mode graphics stack is present, and existing Waydroid remnants have been identified for preservation. No installation or persistent host changes were made during this baseline. Do not repeat this as a generic platform-feasibility exercise.
+
+### Phase 1 — Upstream installation and custom integration audit (NEXT)
+
+This is a read-only, implementation-focused audit, not a generic platform compatibility or feasibility exercise.
 
 Inspect:
-- current upstream Waydroid release, installation requirements and supported interfaces;
-- official image channels, Android versions, checksums and image pairing;
-- current SteamOS kernel/Binder requirements and feasible implementations;
-- required userspace Binder libraries and protocol compatibility;
-- GPU/graphics, Wayland session, audio, input, networking and storage requirements;
-- current Ryan Rudolf installer, launcher, optional tools and all external dependencies;
-- upstream data/image path configuration and relocation support;
-- SteamOS update impact and recovery options.
+- current stable upstream release/tag, source commit, official installation methods and SteamOS-relevant interfaces;
+- upstream setup's Binder detection, BinderFS mount strategy, device allocation/names, ownership, permissions, symlinks and cleanup;
+- required userspace packages/libraries, LXC configuration/lifecycle, privilege boundaries and service expectations;
+- exact host paths read or written by setup, init, start, stop and update operations;
+- official image channels, Android version, architecture, system/vendor pairing and checksums/signatures;
+- images, Android data, overlays, LXC state, configuration, runtime and log paths, including supported relocation;
+- backup, update and rollback implications and treatment of the existing dangling `/var/lib/waydroid` remnant;
+- required graphics/device access, Wayland session, audio, input and networking interfaces;
+- current Ryan reference techniques that are useful, optional, outdated or unnecessary;
+- manual Desktop Mode lifecycle and SteamOS update recovery.
 
 For each dependency record source, maintainer, exact release/tag/commit, download URL, checksum/signature status, privileges, changed paths, update mechanism and rollback method.
 
-**Output:** dependency/source register, home-directory feasibility findings, risk register and version recommendation.  
-**Gate:** review audit findings before designing changes.
+**Deliverables:** source/dependency register, installation sequence map, Binder integration analysis, full path map, host-change inventory, risk register and proposed minimal custom integration.
+
+**Restrictions:** no installer execution, package installation, `waydroid init`, service/sysctl/firewall/permission changes, module operations, bind mounts, data migration, cleanup of remnants or host filesystem modifications.
 
 ### Phase 2 — Minimal custom integration design
 
@@ -250,7 +291,9 @@ Every phase report records date, SteamOS build/kernel, exact versions, commands 
 | Decision | Status |
 |---|---|
 | Install upstream Waydroid locally on Steam Deck OLED | **APPROVED** |
-| Use Ryan Rudolf's project as a technical reference | **APPROVED** |
+| Steam Deck/SteamOS platform compatibility | **ESTABLISHED PROJECT PREMISE; not an open feasibility gate** |
+| Diagnose our implementation first if installation fails | **AGREED** |
+| Use Ryan Rudolf's project as technical reference only | **APPROVED** |
 | Build our own custom SteamOS integration | **APPROVED IN PRINCIPLE; design after audit** |
 | Use Distrobox/Podman wrapper | **REJECTED** |
 | Home-directory-centred project layout | **APPROVED** |
@@ -259,12 +302,17 @@ Every phase report records date, SteamOS build/kernel, exact versions, commands 
 | Manual lifecycle; no autostart | **APPROVED** |
 | Steam shortcut / Game Mode integration | **NOT REQUIRED** |
 | Install packages or modify SteamOS host | **NOT YET AUTHORIZED** |
+| Existing `/var/lib/waydroid` remnant | **PRESERVE during audit** |
 
 ## 10. Immediate next action
 
-Begin Phase 0 with a compact, read-only diagnostic baseline on the Steam Deck OLED. Review the results before Phase 1 research is finalised.
+Proceed directly to **Phase 1 — upstream installation and custom integration audit**.
 
-Do not run an installer or `waydroid init`; install packages; change sysctl, firewall or permissions; load modules; enable services; create bind mounts; or migrate data during the baseline.
+Use current upstream source and documentation as primary technical evidence. Consult Ryan's project selectively for SteamOS-specific implementation knowledge. Map actual upstream paths and dependencies, compare them with the completed Steam Deck baseline, and design the smallest project-owned integration that meets the agreed requirements.
+
+Do not repeat a broad platform feasibility audit. Do not execute an installer or `waydroid init`; install packages; change sysctl, firewall or permissions; load modules; enable services; create bind mounts; delete remnants; or migrate data during Phase 1.
+
+No host or Android data changes are authorized until the Phase 2 exact implementation plan is reviewed and explicitly approved.
 
 ---
 *Steam Deck Lab — project charter and implementation plan.*
