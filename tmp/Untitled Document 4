@@ -1,0 +1,324 @@
+(deck@steamdeck ~)$ echo "========== BOOT SOURCE =========="
+findmnt -no SOURCE /
+cat /proc/cmdline
+
+echo
+echo "========== DISK LAYOUT =========="
+lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL,UUID,MOUNTPOINTS,TRAN
+
+echo
+echo "========== PARTITION TABLE =========="
+sudo sfdisk --dump /dev/vda
+
+echo
+echo "========== FILESYSTEM SIGNATURES =========="
+sudo blkid /dev/vda*
+
+echo
+echo "========== BOOT / EFI CONTENTS =========="
+for p in /dev/vda1 /dev/vda2 /dev/vda3; do
+    echo
+    echo "--- $p ---"
+    sudo mkdir -p /tmp/steam-audit
+    if sudo mount -o ro "$p" /tmp/steam-audit 2>/dev/null; then
+        sudo find /tmp/steam-audit -maxdepth 3 -type f | head -40
+        sudo umount /tmp/steam-audit
+    else
+        echo "Not mountable as a filesystem (possibly expected for this partition)."
+    fi
+done
+
+echo
+echo "========== RECENT BOOT JOURNAL =========="
+journalctl -b -p warning --no-pager | tail -80
+
+echo
+echo "========== PREVIOUS BOOT JOURNAL =========="
+journalctl -b -1 -p warning --no-pager | tail -100
+
+echo
+echo "========== INSTALLER FILES =========="
+ls -l "$HOME/tools/steamos-vm-installer-vm/repair_device.sh"
+========== BOOT SOURCE ==========
+/dev/sda3
+BOOT_IMAGE=/boot/vmlinuz-linux-neptune-616 console=tty1 rd.luks=0 rd.lvm=0 rd.md=0 rd.dm=0 rd.systemd.gpt_auto=no log_buf_len=4M amd_iommu=off amdgpu.lockup_timeout=5000,10000,10000,5000 ttm.pages_min=2097152 amdgpu.sched_hw_submission=4 amdgpu.dcdebugmask=0x20000 audit=0 fsck.mode=auto fsck.repair=preen crashkernel=256M crash_kexec_post_notifiers loglevel=5 sysrq_always_enabled splash=verbose fbcon=nodefer steamos.efi=PARTUUID=c1c7e615-f0a6-4f7d-988e-c2f06afed580
+
+========== DISK LAYOUT ==========
+NAME    SIZE TYPE FSTYPE LABEL  PARTLABEL UUID                                 MOUNTPOINTS              TRAN
+sda     7.6G disk                                                                                       sata
+├─sda1   64M part vfat   esp    esp       9568-A28B                            /esp
+├─sda2  128M part vfat   efi    efi-A     956E-261C                            /efi
+├─sda3    5G part btrfs  rootfs rootfs-A  651004c4-7509-4853-b71c-cacc991d8c8d /
+├─sda4  256M part ext4   var    var-A     6dd5f411-9f94-4bf5-9b8c-18d5c52cea39 /var
+└─sda5    2G part ext4   home   home      196d9b7b-2861-4943-a2f4-8c2cb5c4c43e /var/tmp
+                                                                               /var/log
+                                                                               /var/lib/systemd/coredump
+                                                                               /var/lib/steamos-log-submitter
+                                                                               /var/lib/flatpak
+                                                                               /var/lib/docker
+                                                                               /var/cache/pacman
+                                                                               /srv
+                                                                               /nix
+                                                                               /opt
+                                                                               /root
+                                                                               /home
+zram0   3.7G disk swap   zram0            31a574e8-e04e-4b47-a9de-f1cbcd944033 [SWAP]
+vda      72G disk                                                                                       virtio
+├─vda1  256M part vfat   esp    esp       1E1D-8DE9                                                     virtio
+├─vda2   64M part vfat   efi    efi-A     1E1D-DAAB                                                     virtio
+├─vda3   64M part vfat   efi    efi-B     1E1E-36DC                                                     virtio
+├─vda4    5G part btrfs  rootfs rootfs-A  7650c47c-52f2-4ee2-af56-2198bc8412b9                          virtio
+├─vda5    5G part btrfs  rootfs rootfs-B  1a24b080-d316-4a87-80dd-8be6e377d7dc                          virtio
+├─vda6  256M part ext4   var    var-A     e7605a96-0825-4009-9fc3-3305eeecc197                          virtio
+├─vda7  256M part ext4   var    var-B     f58f2fea-a86c-419a-a773-efe06b9ec30a                          virtio
+└─vda8  100M part ext4   home   home      d9deef6c-f27a-48e9-94b0-619dfefffc36                          virtio
+
+========== PARTITION TABLE ==========
+label: gpt
+label-id: BBE997D3-5322-45CE-B3F5-D13F61F86CE9
+device: /dev/vda
+unit: sectors
+first-lba: 2048
+last-lba: 150994910
+sector-size: 512
+
+/dev/vda1 : start=        2048, size=      524288, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=562B81B0-1DD9-4A1B-853F-F4667550F7D9, name="esp"
+/dev/vda2 : start=      526336, size=      131072, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, uuid=BAA28E5F-3485-4023-9579-7D5A1A164342, name="efi-A"
+/dev/vda3 : start=      657408, size=      131072, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, uuid=1F7D7765-B63F-455B-A069-CBD9F937FB1F, name="efi-B"
+/dev/vda4 : start=      788480, size=    10485760, type=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709, uuid=55E8F44D-3274-4398-BB11-1718BB237BB2, name="rootfs-A"
+/dev/vda5 : start=    11274240, size=    10485760, type=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709, uuid=5D8DA920-C97C-4867-9094-24A7C319F2DD, name="rootfs-B"
+/dev/vda6 : start=    21760000, size=      524288, type=4D21B016-B534-45C2-A9FB-5C16E091FD2D, uuid=3B3E0DD6-7737-4C6B-A5CC-BDABAE2FFEF3, name="var-A"
+/dev/vda7 : start=    22284288, size=      524288, type=4D21B016-B534-45C2-A9FB-5C16E091FD2D, uuid=AE5041AC-68F5-44FD-B0F7-4037B3619F2F, name="var-B"
+/dev/vda8 : start=    22808576, size=      204800, type=933AC7E1-2EB4-4F13-B844-0E14E2AEF915, uuid=74E06D1B-985A-4B5D-A1F4-4E922E62067A, name="home"
+
+========== FILESYSTEM SIGNATURES ==========
+/dev/vda: PTUUID="bbe997d3-5322-45ce-b3f5-d13f61f86ce9" PTTYPE="gpt"
+/dev/vda1: SEC_TYPE="msdos" LABEL_FATBOOT="esp" LABEL="esp" UUID="1E1D-8DE9" BLOCK_SIZE="512" TYPE="vfat" PARTLABEL="esp" PARTUUID="562b81b0-1dd9-4a1b-853f-f4667550f7d9"
+/dev/vda2: SEC_TYPE="msdos" LABEL_FATBOOT="efi" LABEL="efi" UUID="1E1D-DAAB" BLOCK_SIZE="512" TYPE="vfat" PARTLABEL="efi-A" PARTUUID="baa28e5f-3485-4023-9579-7d5a1a164342"
+/dev/vda3: SEC_TYPE="msdos" LABEL_FATBOOT="efi" LABEL="efi" UUID="1E1E-36DC" BLOCK_SIZE="512" TYPE="vfat" PARTLABEL="efi-B" PARTUUID="1f7d7765-b63f-455b-a069-cbd9f937fb1f"
+/dev/vda4: LABEL="rootfs" UUID="7650c47c-52f2-4ee2-af56-2198bc8412b9" UUID_SUB="0b8840f6-b61c-4228-af28-5966b17a4521" BLOCK_SIZE="4096" TYPE="btrfs" PARTLABEL="rootfs-A" PARTUUID="55e8f44d-3274-4398-bb11-1718bb237bb2"
+/dev/vda5: LABEL="rootfs" UUID="1a24b080-d316-4a87-80dd-8be6e377d7dc" UUID_SUB="0b8840f6-b61c-4228-af28-5966b17a4521" BLOCK_SIZE="4096" TYPE="btrfs" PARTLABEL="rootfs-B" PARTUUID="5d8da920-c97c-4867-9094-24a7c319f2dd"
+/dev/vda6: LABEL="var" UUID="e7605a96-0825-4009-9fc3-3305eeecc197" BLOCK_SIZE="1024" TYPE="ext4" PARTLABEL="var-A" PARTUUID="3b3e0dd6-7737-4c6b-a5cc-bdabae2ffef3"
+/dev/vda7: LABEL="var" UUID="f58f2fea-a86c-419a-a773-efe06b9ec30a" BLOCK_SIZE="1024" TYPE="ext4" PARTLABEL="var-B" PARTUUID="ae5041ac-68f5-44fd-b0f7-4037b3619f2f"
+/dev/vda8: LABEL="home" UUID="d9deef6c-f27a-48e9-94b0-619dfefffc36" BLOCK_SIZE="4096" TYPE="ext4" PARTLABEL="home" PARTUUID="74e06d1b-985a-4b5d-a1f4-4e922e62067a"
+
+========== BOOT / EFI CONTENTS ==========
+
+--- /dev/vda1 ---
+/tmp/steam-audit/SteamOS/conf/A.conf
+/tmp/steam-audit/SteamOS/conf/B.conf
+/tmp/steam-audit/efi/steamos/steamcl.efi
+/tmp/steam-audit/efi/steamos/steamcl-version
+/tmp/steam-audit/efi/steamos/steamos-bootconf
+/tmp/steam-audit/efi/steamos/steamcl-restricted
+/tmp/steam-audit/efi/boot/bootx64.efi
+/tmp/steam-audit/efi/boot/steamcl-restricted
+
+--- /dev/vda2 ---
+/tmp/steam-audit/SteamOS/partsets/shared
+/tmp/steam-audit/SteamOS/partsets/all
+/tmp/steam-audit/SteamOS/partsets/A
+/tmp/steam-audit/SteamOS/partsets/self
+/tmp/steam-audit/SteamOS/partsets/B
+/tmp/steam-audit/SteamOS/partsets/other
+/tmp/steam-audit/EFI/steamos/grubx64.efi
+/tmp/steam-audit/EFI/steamos/grub.cfg
+
+--- /dev/vda3 ---
+/tmp/steam-audit/SteamOS/partsets/shared
+/tmp/steam-audit/SteamOS/partsets/all
+/tmp/steam-audit/SteamOS/partsets/A
+/tmp/steam-audit/SteamOS/partsets/other
+/tmp/steam-audit/SteamOS/partsets/B
+/tmp/steam-audit/SteamOS/partsets/self
+/tmp/steam-audit/EFI/steamos/grubx64.efi
+/tmp/steam-audit/EFI/steamos/grub.cfg
+
+========== RECENT BOOT JOURNAL ==========
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info: Battery:
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        No battery found!
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info: Boot Config:
+Dec 01 13:55:14 steamdeck avahi-daemon[714]: *** WARNING: Detected another IPv4 mDNS stack running on this host. This makes mDNS unreliable and is thus not recommended. ***
+Dec 01 13:55:14 steamdeck avahi-daemon[714]: *** WARNING: Detected another IPv6 mDNS stack running on this host. This makes mDNS unreliable and is thus not recommended. ***
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        A       boot-attempts        1
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        A          boot-count        2
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        A   boot-requested-at        0
+Dec 01 13:55:14 steamdeck kernel: PEFILE: Unsigned PE binary
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        A           boot-time        20261201211248
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        A             comment        [2026-12-01 13:12:48 -0800] bootconf mode: boot-ok
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        A       image-invalid        0
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        B       boot-attempts        0
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        B          boot-count        0
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        B   boot-requested-at        0
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        B           boot-time        0
+Dec 01 13:55:14 steamdeck unknown: SteamOS System Info:        B       image-invalid        0
+Dec 01 13:55:16 steamdeck dbus-broker-launch[710]: Activation request for 'org.freedesktop.home1' failed: The systemd unit 'dbus-org.freedesktop.home1.service' could not be found.
+Dec 01 13:55:17 steamdeck dbus-broker-launch[1049]: Service file '/usr/share//dbus-1/services/org.kde.dolphin.FileManager1.service' is not named after the D-Bus name 'org.freedesktop.FileManager1'.
+Dec 01 13:55:17 steamdeck dbus-broker-launch[1049]: Service file '/usr/share//dbus-1/services/org.kde.kscreen.service' is not named after the D-Bus name 'org.kde.KScreen'.
+Dec 01 13:55:17 steamdeck dbus-broker-launch[1049]: Service file '/usr/share//dbus-1/services/org.kde.plasma.Notifications.service' is not named after the D-Bus name 'org.freedesktop.Notifications'.
+Dec 01 13:55:17 steamdeck wireplumber[1052]: default: Failed to get percentage from UPower: org.freedesktop.DBus.Error.NameHasNoOwner
+Dec 01 13:55:17 steamdeck wireplumber[1052]: spa.bluez5: BlueZ system service is not available
+Dec 01 13:55:18 steamdeck (udev-worker)[546]: cfg80211: Process '/usr/bin/set-wireless-regdom' failed with exit code 1.
+Dec 01 13:55:18 steamdeck udisksd[1168]: Error probing device: Error sending ATA command IDENTIFY DEVICE to '/dev/sda': Unexpected sense data returned:
+                                         0000: f0 00 0b 00  58 00 01 0a  00 00 00 00  00 00 00 00    ....X...........
+                                         0010: 00 00 00 00  00 00 00 00  00 00 00 00  00 00 00 00    ................
+                                          (g-io-error-quark, 0)
+Dec 01 13:55:18 steamdeck upowerd[1205]: The "Ignore" CriticalPowerAction setting is considered risky: abrupt power loss due to battery exhaustion may lead to data corruption. Use AllowRiskyCriticalPowerAction=false to disable support for risky settings.
+Dec 01 13:55:18 steamdeck baloo_file[1147]: qt.dbus.integration: QDBusConnection: name 'org.freedesktop.UDisks2' had owner '' but we thought it was ':1.34'
+Dec 01 13:55:18 steamdeck baloo_file[1147]: qt.dbus.integration: QDBusConnection: name 'org.freedesktop.UPower' had owner '' but we thought it was ':1.36'
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_core: Failed to open drm node: ""
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_scene_opengl: couldn't find dev node for drm device
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_xkbcommon: XKB: [XKB-489] fr:127:90: numeric keysym "0x1002014" (16785428)
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_xkbcommon: XKB: [XKB-489] fr:128:90: numeric keysym "0x1002013" (16785427)
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_xkbcommon: XKB: [XKB-489] fr:129:90: numeric keysym "0x1002011" (16785425)
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_xkbcommon: XKB: [XKB-489] fr:160:67: numeric keysym "0x1000140" (16777536)
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_xkbcommon: XKB: [XKB-489] fr:160:90: numeric keysym "0x100013f" (16777535)
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_xkbcommon: XKB: [XKB-489] fr:170:68: numeric keysym "0x100202f" (16785455)
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_xkbcommon: XKB: [XKB-489] fr:173:91: numeric keysym "0x1002026" (16785446)
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_xkbcommon: XKB: [XKB-489] fr:174:91: numeric keysym "0x10022c5" (16786117)
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_xkbcommon: XKB: [XKB-489] fr:175:91: numeric keysym "0x1002215" (16785941)
+Dec 01 13:55:19 steamdeck kwin_wayland[1122]: kwin_xkbcommon: XKB: [XKB-489] fr:176:91: numeric keysym "0x1002212" (16785938)
+Dec 01 13:55:20 steamdeck kded6[1308]: QDBusObjectPath: invalid path "/modules/wpad-detector"
+Dec 01 13:55:20 steamdeck kded6[1308]: kf.dbusaddons: The kded module name "wpad-detector" is invalid!
+Dec 01 13:55:20 steamdeck kded6[1308]: QDBusObjectPath: invalid path "/modules/oom-notifier"
+Dec 01 13:55:20 steamdeck kded6[1308]: kf.dbusaddons: The kded module name "oom-notifier" is invalid!
+Dec 01 13:55:20 steamdeck kded6[1308]: QDBusObjectPath: invalid path "/modules/plasma-session-shortcuts"
+Dec 01 13:55:20 steamdeck kded6[1308]: kf.dbusaddons: The kded module name "plasma-session-shortcuts" is invalid!
+Dec 01 13:55:21 steamdeck org_kde_powerdevil[1367]: [  1367] Watching for DPMS state changes unimplemented
+Dec 01 13:55:21 steamdeck backlighthelper[1455]: org.kde.powerdevil: no kernel backlight interface found
+Dec 01 13:55:21 steamdeck org_kde_powerdevil[1367]: org.kde.powerdevil: org.kde.powerdevil.chargethresholdhelper.getthreshold failed "Charge thresholds are not supported by the kernel for this hardware"
+Dec 01 13:55:21 steamdeck org_kde_powerdevil[1367]: org.kde.powerdevil: org.kde.powerdevil.backlighthelper.brightness failed
+Dec 01 13:55:22 steamdeck kded6[1308]: org.kde.libkbolt: Failed to connect to Bolt manager DBus interface:
+Dec 01 13:55:22 steamdeck org_kde_powerdevil[1367]: org.kde.powerdevil: org.kde.powerdevil.chargethresholdhelper.getthreshold failed "Charge thresholds are not supported by the kernel for this hardware"
+Dec 01 13:55:22 steamdeck kded6[1308]: org.kde.plasma.printmanager.kded: Unable to register service to systemBus: "com.redhat.NewPrinterNotification"
+Dec 01 13:55:22 steamdeck kconf_update[1556]: kf.config.kconf_update: /usr/share/kconf_update/ark.upd defined Version=5 but Version=6 was expected
+Dec 01 13:55:22 steamdeck kconf_update[1556]: kf.config.kconf_update: /usr/share/kconf_update/dolphin_directorysizemode.upd defined Version=5 but Version=6 was expected
+Dec 01 13:55:22 steamdeck dbus-broker-launch[710]: Activation request for 'org.freedesktop.ModemManager1' failed: The systemd unit 'dbus-org.freedesktop.ModemManager1.service' could not be found.
+Dec 01 13:55:22 steamdeck kded6[1308]: kf.modemmanagerqt: Failed enumerating MM objects: "org.freedesktop.DBus.Error.NameHasNoOwner"
+                                        "Could not activate remote peer 'org.freedesktop.ModemManager1': activation request failed: unknown unit"
+Dec 01 13:55:22 steamdeck xdg-desktop-por[1511]: Choosing gtk.portal for org.freedesktop.impl.portal.Lockdown as a last-resort fallback
+Dec 01 13:55:22 steamdeck kded6[1308]: kf.bluezqt: PendingCall Error: "Could not activate remote peer 'org.bluez': unit failed"
+Dec 01 13:55:22 steamdeck kded6[1308]: kf.bluezqt: PendingCall Error: "The name is not activatable"
+Dec 01 13:55:22 steamdeck DiscoverNotifier[1515]: couldn't load "/usr/lib/qt6/plugins/discover-notifier/DiscoverPackageKitNotifier.so" because "Cannot load library /usr/lib/qt6/plugins/discover-notifier/DiscoverPackageKitNotifier.so: libpackagekitqt6.so.1: cannot open shared object file: No such file or directory"
+Dec 01 13:55:23 steamdeck kdeconnectd[1504]: 2026-12-01T13:55:23 default: Cannot find a compatible running Bluez. Please check the Bluez installation. QtBluetooth requires at least BlueZ version 5.
+Dec 01 13:55:23 steamdeck kdeconnectd[1504]: 2026-12-01T13:55:23 kdeconnect.core: No local bluetooth adapter found
+Dec 01 13:55:30 steamdeck plasmashell[1335]: kf.i18n: 0 instead of 1 arguments to message "Unable to retrieve w..." supplied before conversion
+Dec 01 13:57:35 steamdeck plasmashell[1335]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.giosaveGqKLhM")
+Dec 01 13:57:44 steamdeck krunner[1780]: Connecting to deprecated signal QDBusConnectionInterface::serviceOwnerChanged(QString,QString,QString)
+Dec 01 13:57:44 steamdeck krunner[1780]: org.kde.plasma.runner.bookmarks: No default firefox profile found
+Dec 01 13:57:48 steamdeck baloorunner[1833]: qt.dbus.integration: QDBusConnection: couldn't handle call to Teardown, no slot matched
+Dec 01 13:57:48 steamdeck baloorunner[1833]: qt.dbus.integration: QDBusConnection: couldn't handle call to Teardown, no slot matched
+Dec 01 13:57:48 steamdeck baloorunner[1833]: qt.dbus.integration: Could not find slot Krunner1Adaptor::Teardown
+Dec 01 13:57:48 steamdeck kwin_wayland[1122]: qt.dbus.integration: QDBusConnection: couldn't handle call to Teardown, no slot matched
+Dec 01 13:57:48 steamdeck kwin_wayland[1122]: qt.dbus.integration: QDBusConnection: couldn't handle call to Teardown, no slot matched
+Dec 01 13:57:48 steamdeck kwin_wayland[1122]: qt.dbus.integration: Could not find slot Krunner1Adaptor::Teardown
+Dec 01 13:57:48 steamdeck konsole[1850]: QLayout: Cannot add a null widget to QHBoxLayout/
+Dec 01 13:57:49 steamdeck foreground_booster[1125]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:57:52 steamdeck foreground_booster[1125]: kf.cgroups: Can't open dmem  "/dmem.low" !
+
+========== PREVIOUS BOOT JOURNAL ==========
+Dec 01 13:12:52 steamdeck kded6[1286]: org.kde.libkbolt: Failed to connect to Bolt manager DBus interface:
+Dec 01 13:12:52 steamdeck kded6[1286]: org.kde.plasma.printmanager.kded: Unable to register service to systemBus: "com.redhat.NewPrinterNotification"
+Dec 01 13:12:52 steamdeck kconf_update[1398]: kf.config.kconf_update: /usr/share/kconf_update/ark.upd defined Version=5 but Version=6 was expected
+Dec 01 13:12:52 steamdeck kconf_update[1398]: kf.config.kconf_update: /usr/share/kconf_update/dolphin_directorysizemode.upd defined Version=5 but Version=6 was expected
+Dec 01 13:12:52 steamdeck dbus-broker-launch[706]: Activation request for 'org.freedesktop.ModemManager1' failed: The systemd unit 'dbus-org.freedesktop.ModemManager1.service' could not be found.
+Dec 01 13:12:52 steamdeck kded6[1286]: kf.modemmanagerqt: Failed enumerating MM objects: "org.freedesktop.DBus.Error.NameHasNoOwner"
+                                        "Could not activate remote peer 'org.freedesktop.ModemManager1': activation request failed: unknown unit"
+Dec 01 13:12:52 steamdeck kded6[1286]: kf.bluezqt: PendingCall Error: "The name is not activatable"
+Dec 01 13:12:52 steamdeck kded6[1286]: kf.bluezqt: PendingCall Error: "Could not activate remote peer 'org.bluez': unit failed"
+Dec 01 13:12:52 steamdeck org_kde_powerdevil[1372]: [  1372] Watching for DPMS state changes unimplemented
+Dec 01 13:12:53 steamdeck backlighthelper[1482]: org.kde.powerdevil: no kernel backlight interface found
+Dec 01 13:12:53 steamdeck org_kde_powerdevil[1372]: org.kde.powerdevil: org.kde.powerdevil.chargethresholdhelper.getthreshold failed "Charge thresholds are not supported by the kernel for this hardware"
+Dec 01 13:12:53 steamdeck org_kde_powerdevil[1372]: org.kde.powerdevil: org.kde.powerdevil.backlighthelper.brightness failed
+Dec 01 13:12:53 steamdeck org_kde_powerdevil[1372]: org.kde.powerdevil: org.kde.powerdevil.chargethresholdhelper.getthreshold failed "Charge thresholds are not supported by the kernel for this hardware"
+Dec 01 13:12:53 steamdeck xdg-desktop-por[1508]: Choosing gtk.portal for org.freedesktop.impl.portal.Lockdown as a last-resort fallback
+Dec 01 13:12:54 steamdeck DiscoverNotifier[1513]: couldn't load "/usr/lib/qt6/plugins/discover-notifier/DiscoverPackageKitNotifier.so" because "Cannot load library /usr/lib/qt6/plugins/discover-notifier/DiscoverPackageKitNotifier.so: libpackagekitqt6.so.1: cannot open shared object file: No such file or directory"
+Dec 01 13:12:54 steamdeck kdeconnectd[1504]: 2026-12-01T13:12:54 default: Cannot find a compatible running Bluez. Please check the Bluez installation. QtBluetooth requires at least BlueZ version 5.
+Dec 01 13:12:54 steamdeck kdeconnectd[1504]: 2026-12-01T13:12:54 kdeconnect.core: No local bluetooth adapter found
+Dec 01 13:12:59 steamdeck plasmashell[1317]: kf.i18n: 0 instead of 1 arguments to message "Unable to retrieve w..." supplied before conversion
+Dec 01 13:13:35 steamdeck konsole[1701]: QLayout: Cannot add a null widget to QHBoxLayout/
+Dec 01 13:13:36 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:13:52 steamdeck konsole[1701]: qt.core.qobject.connect: QObject::disconnect: Unexpected nullptr parameter
+Dec 01 13:16:41 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:16:46 steamdeck systemsettings[1771]: qrc:/kcm/kcm_mouse/main.qml:29: TypeError: Cannot read property 'inputDevices' of null
+Dec 01 13:16:46 steamdeck systemsettings[1771]: qrc:/kcm/kcm_mouse/main.qml:249: TypeError: Cannot read property 'isAnonymousInputDevice' of null
+Dec 01 13:16:46 steamdeck systemsettings[1771]: qrc:/kcm/kcm_mouse/main.qml:89: TypeError: Cannot read property 'isAnonymousInputDevice' of null
+Dec 01 13:16:46 steamdeck systemsettings[1771]: qrc:/kcm/kcm_mouse/main.qml:65: TypeError: Cannot read property 'isAnonymousInputDevice' of null
+Dec 01 13:16:46 steamdeck systemsettings[1771]: qrc:/kcm/kcm_mouse/main.qml:68: TypeError: Cannot read property 'inputDevices' of null
+Dec 01 13:16:46 steamdeck systemsettings[1771]: qrc:/kcm/kcm_mouse/main.qml:40: TypeError: Cannot read property 'isAnonymousInputDevice' of null
+Dec 01 13:18:21 steamdeck konsole[1836]: QLayout: Cannot add a null widget to QHBoxLayout/
+Dec 01 13:18:21 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:30:04 steamdeck systemsettings[2170]: kf.kcmutils: Trying to use rootObject before initialization is completed, whilst using setInitializationDelayed. Forcing completion
+Dec 01 13:30:05 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:30:20 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:30:20 steamdeck kwalletd6[2225]: g_dbus_proxy_get_object_path: assertion 'G_IS_DBUS_PROXY (proxy)' failed
+Dec 01 13:30:20 steamdeck kwalletd6[2225]: qt.dbus.integration: QDBusConnection: name 'org.kde.secretservicecompat' had owner '' but we thought it was ':1.73'
+Dec 01 13:30:53 steamdeck dolphin[2295]: org.kde.dolphin: Could not load default global viewproperties
+Dec 01 13:30:53 steamdeck dolphin[2295]: org.kde.dolphin: Could not load default global viewproperties
+Dec 01 13:30:53 steamdeck dolphin[2295]: org.kde.dolphin: Could not load default global viewproperties
+Dec 01 13:30:53 steamdeck dolphin[2295]: org.kde.dolphin: Could not load default global viewproperties
+Dec 01 13:30:53 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:30:56 steamdeck dolphin[2295]: org.kde.dolphin: Could not load default global viewproperties
+Dec 01 13:30:56 steamdeck dolphin[2295]: org.kde.dolphin: Could not load default global viewproperties
+Dec 01 13:32:46 steamdeck plasmashell[1317]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.giosaveRVKJCl")
+Dec 01 13:32:52 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:33:22 steamdeck konsole[1836]: qt.qpa.wayland: Creating a popup with a parent, QWidgetWindow(0x564f6b2133e0, name="MainWindow#1Window") which does not match the current topmost grabbing popup, QWidgetWindow(0x564f6b251280, name="QMenuClassWindow") With some shell surface protocols, this is not allowed. The wayland QPA plugin is currently handling it by setting the parent to the topmost grabbing popup. Note, however, that this may cause positioning errors and popups closing unxpectedly. Please fix the transient parent of the popup.
+Dec 01 13:33:22 steamdeck konsole[1836]: qt.qpa.wayland: Creating a popup with a parent, QWidgetWindow(0x564f6b2133e0, name="MainWindow#1Window") which does not match the current topmost grabbing popup, QWidgetWindow(0x564f6b251280, name="QMenuClassWindow") With some shell surface protocols, this is not allowed. The wayland QPA plugin is currently handling it by setting the parent to the topmost grabbing popup. Note, however, that this may cause positioning errors and popups closing unxpectedly. Please fix the transient parent of the popup.
+Dec 01 13:33:27 steamdeck konsole[1836]: qt.qpa.wayland: Creating a popup with a parent, QWidgetWindow(0x564f6b2133e0, name="MainWindow#1Window") which does not match the current topmost grabbing popup, QWidgetWindow(0x564f6b251280, name="QMenuClassWindow") With some shell surface protocols, this is not allowed. The wayland QPA plugin is currently handling it by setting the parent to the topmost grabbing popup. Note, however, that this may cause positioning errors and popups closing unxpectedly. Please fix the transient parent of the popup.
+Dec 01 13:33:47 steamdeck plasmashell[1317]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.Untitled Document.kate-swp")
+Dec 01 13:35:33 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:38:50 steamdeck plasmashell[1317]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.giosaveErikpB")
+Dec 01 13:38:57 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:39:36 steamdeck konsole[1836]: qt.qpa.wayland: Creating a popup with a parent, QWidgetWindow(0x564f6b2133e0, name="MainWindow#1Window") which does not match the current topmost grabbing popup, QWidgetWindow(0x564f6b250b40, name="QMenuClassWindow") With some shell surface protocols, this is not allowed. The wayland QPA plugin is currently handling it by setting the parent to the topmost grabbing popup. Note, however, that this may cause positioning errors and popups closing unxpectedly. Please fix the transient parent of the popup.
+Dec 01 13:39:50 steamdeck plasmashell[1317]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.Untitled Document.kate-swp")
+Dec 01 13:42:53 steamdeck systemd[1019]: drkonqi-coredump-pickup.service: Service reached runtime time limit. Stopping.
+Dec 01 13:42:53 steamdeck systemd[1019]: drkonqi-coredump-pickup.service: Failed with result 'timeout'.
+Dec 01 13:43:09 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:43:42 steamdeck plasmashell[1317]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.Untitled Document.kate-swp")
+Dec 01 13:49:51 steamdeck plasmashell[1317]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.giosaveYbZPZ7")
+Dec 01 13:49:56 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:50:16 steamdeck konsole[1836]: qt.qpa.wayland: Creating a popup with a parent, QWidgetWindow(0x564f6b2133e0, name="MainWindow#1Window") which does not match the current topmost grabbing popup, QWidgetWindow(0x564f6b40e7a0, name="QMenuClassWindow") With some shell surface protocols, this is not allowed. The wayland QPA plugin is currently handling it by setting the parent to the topmost grabbing popup. Note, however, that this may cause positioning errors and popups closing unxpectedly. Please fix the transient parent of the popup.
+Dec 01 13:50:37 steamdeck plasmashell[1317]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.Untitled Document.kate-swp")
+Dec 01 13:51:18 steamdeck plasmashell[1317]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.giosavetJINJd")
+Dec 01 13:51:28 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:51:44 steamdeck konsole[1836]: qt.qpa.wayland: Creating a popup with a parent, QWidgetWindow(0x564f6b2133e0, name="MainWindow#1Window") which does not match the current topmost grabbing popup, QWidgetWindow(0x564f6b09ed00, name="QMenuClassWindow") With some shell surface protocols, this is not allowed. The wayland QPA plugin is currently handling it by setting the parent to the topmost grabbing popup. Note, however, that this may cause positioning errors and popups closing unxpectedly. Please fix the transient parent of the popup.
+Dec 01 13:51:57 steamdeck plasmashell[1317]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.Untitled Document 2.kate-swp")
+Dec 01 13:53:10 steamdeck plasmashell[1317]: kf.kio.widgets.kdirmodel: No node found for item that was just removed: QUrl("desktop:/.giosavenj7UQo")
+Dec 01 13:53:24 steamdeck foreground_booster[1123]: kf.cgroups: Can't open dmem  "/dmem.low" !
+Dec 01 13:55:01 steamdeck sshd-session[2254]: error: mm_reap: preauth child terminated by signal 15
+Dec 01 13:55:01 steamdeck sshd-session[2349]: error: mm_reap: preauth child terminated by signal 15
+Dec 01 13:55:01 steamdeck sddm[1006]: Authentication error: SDDM::Auth::ERROR_INTERNAL "Process crashed"
+Dec 01 13:55:01 steamdeck sddm[1006]: Auth: sddm-helper (--socket /tmp/sddm-auth-4a3d59b1-6445-4cff-ad46-8f87dc1c1bab --id 1 --start /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland --user deck --autologin) crashed (exit code 1)
+Dec 01 13:55:01 steamdeck sddm[1006]: Authentication error: SDDM::Auth::ERROR_INTERNAL "Process crashed"
+Dec 01 13:55:01 steamdeck sddm[1006]: Auth: sddm-helper exited with 1
+Dec 01 13:55:01 steamdeck sddm[1006]: Signal received: SIGTERM
+Dec 01 13:55:01 steamdeck plasmashell[1317]: org.kde.pulseaudio: No object for name "alsa_loopback_device.alsa_input.pci-0000_00_1b.0.analog-stereo"
+Dec 01 13:55:01 steamdeck plasmashell[1317]: org.kde.pulseaudio: No object for name "alsa_loopback_device.alsa_output.pci-0000_00_1b.0.analog-stereo"
+Dec 01 13:55:01 steamdeck plasmashell[1317]: org.kde.pulseaudio: No object for name "alsa_loopback_device.alsa_input.pci-0000_00_1b.0.analog-stereo"
+Dec 01 13:55:01 steamdeck plasmashell[1317]: org.kde.pulseaudio: No object for name "@DEFAULT_SINK@"
+Dec 01 13:55:01 steamdeck plasmashell[1317]: org.kde.pulseaudio: No object for name "@DEFAULT_SOURCE@"
+Dec 01 13:55:01 steamdeck plasmashell[1317]: org.kde.pulseaudio: context kaput
+Dec 01 13:55:01 steamdeck kded6[1286]: kf.notifications: Failed to play sound with canberra: IO error
+Dec 01 13:55:01 steamdeck kded6[1286]: org.kde.pulseaudio: context kaput
+Dec 01 13:55:01 steamdeck kded6[1286]: org.kde.pulseaudio: No object for name "alsa_loopback_device.alsa_output.pci-0000_00_1b.0.analog-stereo"
+Dec 01 13:55:01 steamdeck kded6[1286]: org.kde.pulseaudio: No object for name "alsa_loopback_device.alsa_output.pci-0000_00_1b.0.analog-stereo"
+Dec 01 13:55:01 steamdeck kded6[1286]: org.kde.pulseaudio: No object for name "alsa_loopback_device.alsa_input.pci-0000_00_1b.0.analog-stereo"
+Dec 01 13:55:01 steamdeck kwin_wayland[1124]: kwin_screencast: PipeWire remote error:  connection error
+Dec 01 13:55:01 steamdeck plasmashell[1317]: kpipewire_logging: PipeWire remote error:  -32 connection error
+Dec 01 13:55:01 steamdeck plasmashell[1317]: file:///usr/share/plasma/plasmoids/org.kde.plasma.systemtray/contents/ui/items/PlasmoidItem.qml:208: TypeError: Cannot read property 'fullRepresentationItem' of null
+Dec 01 13:55:01 steamdeck plasmashell[1317]: file:///usr/share/plasma/plasmoids/org.kde.plasma.systemtray/contents/ui/items/PlasmoidItem.qml:201: TypeError: Cannot read property 'compactRepresentationItem' of null
+Dec 01 13:55:01 steamdeck plasmashell[1317]: file:///usr/share/plasma/plasmoids/org.kde.plasma.systemtray/contents/ui/items/PlasmoidItem.qml:24: TypeError: Cannot read property 'toolTipMainText' of null
+Dec 01 13:55:02 steamdeck systemd[1]: gpu-trace.service: Failed with result 'exit-code'.
+Dec 01 13:55:02 steamdeck plasmashell[1317]: file:///usr/share/plasma/plasmoids/org.kde.plasma.notifications/contents/ui/global/Globals.qml:131: TypeError: Cannot read property 'screenGeometry' of null
+Dec 01 13:55:02 steamdeck plasmashell[1317]: file:///usr/share/plasma/plasmoids/org.kde.plasma.notifications/contents/ui/global/Globals.qml:261: TypeError: Cannot read property 'plasmoid' of undefined
+Dec 01 13:55:02 steamdeck plasmashell[1317]: org.kde.plasma.printmanager.libkcups: IPP_INTERNAL_ERROR: clearing cookies and reconnecting
+Dec 01 13:55:02 steamdeck plasmashell[1317]: org.kde.plasma.printmanager.libkcups: Failed to reconnect Invalid argument
+Dec 01 13:55:02 steamdeck plasmashell[1317]: org.kde.plasma.printmanager.libkcups: IPP_INTERNAL_ERROR: clearing cookies and reconnecting
+Dec 01 13:55:02 steamdeck plasmashell[1317]: org.kde.plasma.printmanager.libkcups: Failed to reconnect Invalid argument
+Dec 01 13:55:02 steamdeck plasmashell[1317]: org.kde.plasma.printmanager.libkcups: IPP_INTERNAL_ERROR: clearing cookies and reconnecting
+Dec 01 13:55:02 steamdeck plasmashell[1317]: org.kde.plasma.printmanager.libkcups: Failed to reconnect Invalid argument
+
+========== INSTALLER FILES ==========
+-rwxr-xr-x 1 deck deck 626 Oct 11 08:07 /home/deck/tools/steamos-vm-installer-vm/repair_device.sh
+(deck@steamdeck ~)$
+
