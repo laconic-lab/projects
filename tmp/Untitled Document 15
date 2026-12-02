@@ -1,0 +1,156 @@
+(deck@steamdeck ~)$ cd ~/tools/steamos-vm-installer-vm
+
+echo "========== INSTALLER FILES =========="
+ls -l bin/steamos-install lib/disk.sh lib/steps.sh
+
+echo
+echo "========== INSTALLER HELP =========="
+./bin/steamos-install --help
+
+echo
+echo "========== DISK SELECTION LOGIC =========="
+grep -nE -- 'disk|DISK|virtio|sanitize|nvme' bin/steamos-install lib/disk.sh
+========== INSTALLER FILES ==========
+-rwxr-xr-x 1 deck deck  9523 Oct 11 08:07 bin/steamos-install
+-rw-r--r-- 1 deck deck 11338 Dec  1 13:50 lib/disk.sh
+-rw-r--r-- 1 deck deck  7391 Oct 11 08:07 lib/steps.sh
+
+========== INSTALLER HELP ==========
+Install or repair SteamOS, on internal or external drives.
+
+Usage: sudo steamos-install [options] <target>
+
+Targets:
+  all        Permanently destroy all data on the target disk and reinstall SteamOS.
+  system     Reinstall SteamOS on the system partitions, keeping games and home.
+  home       Remove games and personalization.
+  chroot     Chroot into the primary SteamOS partition set.
+  sanitize   Perform an NVMe sanitize operation.
+
+Options:
+  -d, --disk DEVICE   Target whole disk, e.g. /dev/sda. Prompted for if omitted.
+  -n, --dry-run       Print every destructive command instead of running it.
+  -y, --yes           Skip all confirmation prompts (implies --no-zenity).
+      --no-zenity     Always use terminal prompts, never GUI dialogs.
+      --poweroff      Power off instead of rebooting when finished.
+      --list-disks    Show attached disks and exit.
+  -h, --help          Show this help.
+
+Environment (still honoured, for compatibility with older instructions):
+  NOPROMPT=1  NOZENITY=1  POWEROFF=1  HANG_ON_ERROR=1  DRY_RUN=1
+  FORCEBIOS=1           Enable the BIOS update step (Steam Deck hardware only).
+  FORCECONTROLLER=1     Enable the controller firmware update step.
+  DOUEFIVERIFY=0        Skip the UEFI preflight check. SteamOS is UEFI-only, so
+                        the install will almost certainly fail without it.
+
+Examples:
+  sudo steamos-install --list-disks
+  sudo steamos-install --disk /dev/sda --dry-run all
+  sudo steamos-install -d /dev/sda all
+
+========== DISK SELECTION LOGIC ==========
+bin/steamos-install:5:# Install or repair SteamOS from Valve's recovery image, on any disk -
+bin/steamos-install:25:# not include /usr/sbin - where sfdisk, mkfs.* and friends live. That is how a
+bin/steamos-install:37:# shellcheck source=lib/disk.sh
+bin/steamos-install:38:source "$LIBDIR/disk.sh"
+bin/steamos-install:45:# shellcheck source=lib/sanitize.sh
+bin/steamos-install:46:source "$LIBDIR/sanitize.sh"
+bin/steamos-install:55:  all        Permanently destroy all data on the target disk and reinstall SteamOS.
+bin/steamos-install:59:  sanitize   Perform an NVMe sanitize operation.
+bin/steamos-install:62:  -d, --disk DEVICE   Target whole disk, e.g. /dev/sda. Prompted for if omitted.
+bin/steamos-install:67:      --list-disks    Show attached disks and exit.
+bin/steamos-install:78:  sudo $PROGNAME --list-disks
+bin/steamos-install:79:  sudo $PROGNAME --disk /dev/sda --dry-run all
+bin/steamos-install:85:DISK="${DISK:-}"
+bin/steamos-install:89:    -d|--disk)     DISK="${2:?--disk needs a device}"; shift 2 ;;
+bin/steamos-install:90:    --disk=*)      DISK="${1#*=}"; shift ;;
+bin/steamos-install:95:    --list-disks)  list_disks; exit 0 ;;
+bin/steamos-install:104:# Validate the target *before* prompting for a disk, so a typo prints help
+bin/steamos-install:107:  all|system|home|chroot|sanitize) ;;
+bin/steamos-install:167:# Choose the disk.
+bin/steamos-install:168:if [[ -z $DISK ]]; then
+bin/steamos-install:169:  list_disks
+bin/steamos-install:170:  read -rp "Enter target disk (e.g. /dev/sda): " DISK || true
+bin/steamos-install:172:validate_disk "$DISK"
+bin/steamos-install:173:DISK_SUFFIX="$(disk_suffix "$DISK")"
+bin/steamos-install:174:export DISK DISK_SUFFIX
+bin/steamos-install:185:# an install, with the disk already gone, is issue #12. The tool list is reused
+bin/steamos-install:191:estat "Target disk: $DISK"
+bin/steamos-install:192:estat "Will use partitions like: ${DISK}${DISK_SUFFIX}1, ${DISK}${DISK_SUFFIX}2, ..."
+bin/steamos-install:195:# The disk confirmation is separate from, and ahead of, the per-target prompt.
+bin/steamos-install:197:  read -rp "Are you SURE you want to use this disk? (type YES to continue): " confirm || true
+bin/steamos-install:207:    prompt_step "Reimage device" "This action will reimage the device.\nThis will permanently destroy all data on $DISK and reinstall SteamOS.\n\nThis cannot be undone.\n\nChoose Proceed only if you wish to clear and reimage this device."
+bin/steamos-install:213:    prompt_step "Reinstall SteamOS" "This action will reinstall SteamOS on $DISK, while attempting to preserve your games and personal content.\nSystem customizations may be lost.\n\nChoose Proceed to reinstall SteamOS on your device."
+bin/steamos-install:219:    prompt_step "Delete local user data" "This action will reformat the home partition on $DISK.\nThis will destroy downloaded games and all personal content, including system configuration.\n\nThis action cannot be undone.\n\nChoose Proceed to reformat the user home partition."
+bin/steamos-install:227:  sanitize)
+bin/steamos-install:228:    prompt_step "Clear and sanitize NVMe disk" "This action will kick off an NVMe sanitize on $DISK, irrevocably deleting all user data.\n\nThis action cannot be undone.\n\nChoose Proceed only if you want to remove all data from this drive."
+bin/steamos-install:229:    sanitize_all
+lib/disk.sh:5:# Target-disk selection, partition naming and partition verification.
+lib/disk.sh:7:[[ -n ${__LIB_DISK_SH:-} ]] && return 0
+lib/disk.sh:8:__LIB_DISK_SH=1
+lib/disk.sh:14:DISK="${DISK:-}"
+lib/disk.sh:15:DISK_SUFFIX="${DISK_SUFFIX:-}"
+lib/disk.sh:31:# Partition naming. The kernel rule is simply: if the disk's device name ends
+lib/disk.sh:32:# in a digit, its partitions get a "p" separator (nvme0n1 -> nvme0n1p1,
+lib/disk.sh:35:# Valve's script hardcodes nvme0n1p*, which is the single reason installing to
+lib/disk.sh:36:# an external drive fails. Earlier versions of this fork special-cased "nvme"
+lib/disk.sh:39:#   $1 whole-disk device path
+lib/disk.sh:41:disk_suffix() {
+lib/disk.sh:42:  local disk="$1"
+lib/disk.sh:43:  local base="${disk##*/}"
+lib/disk.sh:51:# Echo the device path for a partition index on $DISK.
+lib/disk.sh:53:diskpart() { echo "${DISK}${DISK_SUFFIX}${1}"; }
+lib/disk.sh:58:validate_disk() {
+lib/disk.sh:59:  local disk="$1"
+lib/disk.sh:61:  [[ -n $disk ]] || die "No target disk given."
+lib/disk.sh:63:  if [[ ! -b $disk ]]; then
+lib/disk.sh:64:    if [[ -e $disk ]]; then
+lib/disk.sh:65:      die "$disk exists but is not a block device. Pass a whole disk such as /dev/sda (see 'lsblk')."
+lib/disk.sh:67:    die "$disk does not exist. Run 'lsblk' to list the disks attached to this machine."
+lib/disk.sh:70:  # A partition has a ../<parent>/ entry in sysfs; a whole disk does not.
+lib/disk.sh:71:  local base; base="$(basename "$disk")"
+lib/disk.sh:73:    die "$disk is a partition, not a whole disk. Pass e.g. /dev/sda, not /dev/sda1."
+lib/disk.sh:78:list_disks() {
+lib/disk.sh:109:# sfdisk-format partition table for the selected disk.
+lib/disk.sh:113:${DISK}${DISK_SUFFIX}1: name="esp",      size=256MiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B
+lib/disk.sh:114:${DISK}${DISK_SUFFIX}2: name="efi-A",    size=64MiB, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
+lib/disk.sh:115:${DISK}${DISK_SUFFIX}3: name="efi-B",    size=64MiB, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
+lib/disk.sh:116:${DISK}${DISK_SUFFIX}4: name="rootfs-A", size=  5120MiB, type=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709
+lib/disk.sh:117:${DISK}${DISK_SUFFIX}5: name="rootfs-B", size=  5120MiB, type=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709
+lib/disk.sh:118:${DISK}${DISK_SUFFIX}6: name="var-A",    size=   256MiB, type=4D21B016-B534-45C2-A9FB-5C16E091FD2D
+lib/disk.sh:119:${DISK}${DISK_SUFFIX}7: name="var-B",    size=   256MiB, type=4D21B016-B534-45C2-A9FB-5C16E091FD2D
+lib/disk.sh:120:${DISK}${DISK_SUFFIX}8: name="home", size=100MiB, type=933AC7E1-2EB4-4F13-B844-0E14E2AEF915
+lib/disk.sh:125:# Preflight: tools, busy disks, and settling after a partition-table write.
+lib/disk.sh:139:    all)      echo "${common[*]} sfdisk mkfs.ext4 mkfs.vfat tune2fs dd btrfstune btrfs fsfreeze steamos-chroot" ;;
+lib/disk.sh:143:    sanitize) echo "${common[*]} nvme" ;;
+lib/disk.sh:159:    # test, where sfdisk was present but not executable.
+lib/disk.sh:178:# Echo every partition device belonging to a whole disk, one per line.
+lib/disk.sh:179:#   $1 whole-disk device path
+lib/disk.sh:180:disk_partitions() {
+lib/disk.sh:189:# Echo "device mountpoint" for every mounted partition of the disk, plus any
+lib/disk.sh:190:# partition that is in use as swap. Empty output means the disk is free.
+lib/disk.sh:191:#   $1 whole-disk device path
+lib/disk.sh:192:disk_in_use() {
+lib/disk.sh:194:  for part in $(disk_partitions "$1"); do
+lib/disk.sh:207:# because doing so blind can take out a disk the user did not mean to touch.
+lib/disk.sh:208:disk_holders() {
+lib/disk.sh:210:  for part in $(disk_partitions "$1"); do
+lib/disk.sh:219:# Unmount everything on the target disk so that sfdisk and mkfs can get the
+lib/disk.sh:222:# This is the direct cause of sfdisk's "Checking that no-one is using this disk
+lib/disk.sh:226:#   $1 whole-disk device path
+lib/disk.sh:227:release_disk() {
+lib/disk.sh:228:  local disk="$1"
+lib/disk.sh:233:  done < <(disk_in_use "$disk")
+lib/disk.sh:236:  estat "Target disk has mounted partitions; releasing them first"
+lib/disk.sh:252:  done < <(disk_in_use "$disk")
+lib/disk.sh:255:  eerr "$disk is still in use after unmounting:"
+lib/disk.sh:260:  done < <(disk_holders "$disk")
+lib/disk.sh:266:  die "Cannot get exclusive access to $disk. Unmount it (see 'lsblk') and retry."
+lib/disk.sh:276:#   $1 whole-disk device path  $2 number of partitions to wait for
+lib/disk.sh:277:settle_disk() {
+lib/disk.sh:278:  local disk="$1" want="${2:-8}"
+lib/disk.sh:283:  partprobe "$disk" >/dev/null 2>&1 || blockdev --rereadpt "$disk" >/dev/null 2>&1 || true
+lib/disk.sh:291:      [[ -b "$(diskpart "$i")" ]] || missing="$(diskpart "$i")"
+lib/disk.sh:300:  die "Partition devices did not appear on $disk."
+(deck@steamdeck steamos-vm-installer-vm)$ 
+
