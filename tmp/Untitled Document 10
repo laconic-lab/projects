@@ -1,0 +1,271 @@
+(deck@steamdeck ~)$ cd "$HOME/tools/steamos-vm-installer-vm"
+
+SOURCE="$(findmnt -n -o SOURCE /)"
+TARGET_SIZE="$(sudo blockdev --getsize64 /dev/sdb)"
+TARGET_PARTS="$(lsblk -nrpo NAME /dev/sdb | wc -l)"
+
+echo "Recovery root: $SOURCE"
+echo "Target disk:   /dev/sdb"
+echo "Target size:   $((TARGET_SIZE / 1024 / 1024 / 1024)) GiB"
+echo "Target nodes:  $TARGET_PARTS"
+
+if [[ "$SOURCE" != "/dev/sda3" ]] ||
+   [[ "$TARGET_SIZE" -lt 70000000000 ]] ||
+   [[ "$TARGET_PARTS" -ne 1 ]]; then
+    echo "STOP: disk layout does not match expected configuration."
+    exit 1
+fi
+
+echo
+echo "Verified: installing SteamOS onto SATA disk /dev/sdb."
+
+sudo ./repair_device.sh --disk /dev/sdb --yes all
+Recovery root: /dev/sda3
+Target disk:   /dev/sdb
+Target size:   72 GiB
+Target nodes:  1
+
+Verified: installing SteamOS onto SATA disk /dev/sdb.
+:: Target disk: /dev/sdb
+:: Will use partitions like: /dev/sdb1, /dev/sdb2, ...
+This action will reimage the device.
+This will permanently destroy all data on /dev/sdb and reinstall SteamOS.
+
+This cannot be undone.
+
+Choose Proceed only if you wish to clear and reimage this device.
+:: Write known partition table
++ 'sfdisk' '--wipe' 'always' '--wipe-partitions' 'always' '/dev/sdb'
+Checking that no-one is using this disk right now ... OK
+
+Disk /dev/sdb: 72 GiB, 77309411328 bytes, 150994944 sectors
+Disk model: QEMU HARDDISK   
+Units: sectors of 1 * 512 = 512 bytes
+Sector size (logical/physical): 512 bytes / 512 bytes
+I/O size (minimum/optimal): 512 bytes / 512 bytes
+
+>>> Script header accepted.
+>>> Created a new GPT disklabel (GUID: 7A9E08F2-71F1-4B53-B3BC-A4E9D1A3D662).
+/dev/sdb1: Created a new partition 1 of type 'EFI System' and of size 256 MiB.
+/dev/sdb2: Created a new partition 2 of type 'Microsoft basic data' and of size 64 MiB.
+/dev/sdb3: Created a new partition 3 of type 'Microsoft basic data' and of size 64 MiB.
+/dev/sdb4: Created a new partition 4 of type 'Linux root (x86-64)' and of size 5 GiB.
+/dev/sdb5: Created a new partition 5 of type 'Linux root (x86-64)' and of size 5 GiB.
+/dev/sdb6: Created a new partition 6 of type 'Linux variable data' and of size 256 MiB.
+/dev/sdb7: Created a new partition 7 of type 'Linux variable data' and of size 256 MiB.
+/dev/sdb8: Created a new partition 8 of type 'Linux home' and of size 100 MiB.
+/dev/sdb9: Done.
+
+New situation:
+Disklabel type: gpt
+Disk identifier: 7A9E08F2-71F1-4B53-B3BC-A4E9D1A3D662
+
+Device        Start      End  Sectors  Size Type
+/dev/sdb1      2048   526335   524288  256M EFI System
+/dev/sdb2    526336   657407   131072   64M Microsoft basic data
+/dev/sdb3    657408   788479   131072   64M Microsoft basic data
+/dev/sdb4    788480 11274239 10485760    5G Linux root (x86-64)
+/dev/sdb5  11274240 21759999 10485760    5G Linux root (x86-64)
+/dev/sdb6  21760000 22284287   524288  256M Linux variable data
+/dev/sdb7  22284288 22808575   524288  256M Linux variable data
+/dev/sdb8  22808576 23013375   204800  100M Linux home
+
+The partition table has been altered.
+Calling ioctl() to re-read partition table.
+Syncing disks.
+:: Re-reading the partition table and waiting for the device nodes
+:: all 8 partitions present
+:: Creating var partitions
++ 'mkfs.ext4' '-F' '-L' 'var' '/dev/sdb6'
+mke2fs 1.47.3 (8-Jul-2025)
+Discarding device blocks: done                            
+Creating filesystem with 262144 1k blocks and 65536 inodes
+Filesystem UUID: 321ad953-0494-4cc5-86b4-fa58e6780613
+Superblock backups stored on blocks: 
+	8193, 24577, 40961, 57345, 73729, 204801, 221185
+
+Allocating group tables: done                            
+Writing inode tables: done                            
+Creating journal (8192 blocks): done
+Writing superblocks and filesystem accounting information: done 
+
++ 'mkfs.ext4' '-F' '-L' 'var' '/dev/sdb7'
+mke2fs 1.47.3 (8-Jul-2025)
+Discarding device blocks: done                            
+Creating filesystem with 262144 1k blocks and 65536 inodes
+Filesystem UUID: 8d12c1ae-e633-4df6-ba4d-56b1a771267c
+Superblock backups stored on blocks: 
+	8193, 24577, 40961, 57345, 73729, 204801, 221185
+
+Allocating group tables: done                            
+Writing inode tables: done                            
+Creating journal (8192 blocks): done
+Writing superblocks and filesystem accounting information: done 
+
+:: Creating home partition...
++ 'mkfs.ext4' '-F' '-O' 'casefold' '-T' 'huge' '-L' 'home' '/dev/sdb8'
+mke2fs 1.47.3 (8-Jul-2025)
+Discarding device blocks: done                            
+Creating filesystem with 25600 4k blocks and 1600 inodes
+
+Allocating group tables: done                            
+Writing inode tables: done                            
+Creating journal (1024 blocks): done
+Writing superblocks and filesystem accounting information: done
+
+:: Removing the reserved blocks on the home partition...
++ 'tune2fs' '-m' '0' '/dev/sdb8'
+tune2fs 1.47.3 (8-Jul-2025)
+Setting reserved blocks percentage to 0% (0 blocks)
+:: Staging a BIOS update for next boot if necessary
+:: Skipping BIOS update (set FORCEBIOS=1 to enable; only safe on real Steam Deck hardware)
+:: Updating controller firmware if necessary
+:: Skipping controller firmware update (set FORCECONTROLLER=1 to enable)
+:: Creating boot partitions
++ 'mkfs.vfat' '-nesp' '/dev/sdb1'
+mkfs.fat 4.2 (2021-01-31)
+mkfs.fat: Warning: lowercase labels might not work properly on some systems
++ 'mkfs.vfat' '-nefi' '/dev/sdb2'
+mkfs.fat 4.2 (2021-01-31)
+mkfs.fat: Warning: lowercase labels might not work properly on some systems
++ 'mkfs.vfat' '-nefi' '/dev/sdb3'
+mkfs.fat 4.2 (2021-01-31)
+mkfs.fat: Warning: lowercase labels might not work properly on some systems
+:: Freezing rootfs
++ 'fsfreeze' '-f' '/'
+:: Imaging OS partition A
++ 'dd' 'if=/dev/sda3' 'of=/dev/sdb4' 'bs=128M' 'status=progress' 'oflag=sync'
+5368709120 bytes (5.4 GB, 5.0 GiB) copied, 39 s, 138 MB/s
+40+0 records in
+40+0 records out
+5368709120 bytes (5.4 GB, 5.0 GiB) copied, 39.1115 s, 137 MB/s
++ 'btrfstune' '-f' '-u' '/dev/sdb4'
+Current fsid: 651004c4-7509-4853-b71c-cacc991d8c8d
+New fsid: 4331afce-b015-4e62-811f-0c49282fa494
+Set superblock flag CHANGING_FSID
+Change fsid in extent tree
+Change fsid in chunk tree
+Clear superblock flag CHANGING_FSID
+Fsid change finished
++ 'btrfs' 'check' '/dev/sdb4'
+Opening filesystem to check...
+Checking filesystem on /dev/sdb4
+UUID: 4331afce-b015-4e62-811f-0c49282fa494
+[1/8] checking log skipped (none written)
+[2/8] checking root items
+[3/8] checking extents
+[4/8] checking free space tree
+[5/8] checking fs roots
+[6/8] checking only csums items (without verifying data)
+[7/8] checking root refs
+[8/8] checking quota groups skipped (not enabled on this FS)
+found 3557400576 bytes used, no error found
+total csum bytes: 3327576
+total tree bytes: 149962752
+total fs tree bytes: 138805248
+total extent tree bytes: 7127040
+btree space waste bytes: 23288665
+file data blocks allocated: 3407437824
+ referenced 6331514880
+:: Imaging OS partition B
++ 'dd' 'if=/dev/sda3' 'of=/dev/sdb5' 'bs=128M' 'status=progress' 'oflag=sync'
+5368709120 bytes (5.4 GB, 5.0 GiB) copied, 33 s, 163 MB/s
+40+0 records in
+40+0 records out
+5368709120 bytes (5.4 GB, 5.0 GiB) copied, 33.0343 s, 163 MB/s
++ 'btrfstune' '-f' '-u' '/dev/sdb5'
+Current fsid: 651004c4-7509-4853-b71c-cacc991d8c8d
+New fsid: 37f39d83-5cd9-4661-853f-b40d43475ad9
+Set superblock flag CHANGING_FSID
+Change fsid in extent tree
+Change fsid in chunk tree
+Clear superblock flag CHANGING_FSID
+Fsid change finished
++ 'btrfs' 'check' '/dev/sdb5'
+Opening filesystem to check...
+Checking filesystem on /dev/sdb5
+UUID: 37f39d83-5cd9-4661-853f-b40d43475ad9
+[1/8] checking log skipped (none written)
+[2/8] checking root items
+[3/8] checking extents
+[4/8] checking free space tree
+[5/8] checking fs roots
+[6/8] checking only csums items (without verifying data)
+[7/8] checking root refs
+[8/8] checking quota groups skipped (not enabled on this FS)
+found 3557400576 bytes used, no error found
+total csum bytes: 3327576
+total tree bytes: 149962752
+total fs tree bytes: 138805248
+total extent tree bytes: 7127040
+btree space waste bytes: 23288665
+file data blocks allocated: 3407437824
+ referenced 6331514880
+:: Finalizing boot configurations
+:: Finalizing install part A
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'A' '--' 'mkdir' '-p' '/efi/SteamOS'
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'A' '--' 'mkdir' '-p' '/esp/SteamOS/conf'
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'A' '--' 'steamos-partsets' '/efi/SteamOS/partsets'
+SteamOS root device: /dev/sdb4 (rootfs-A)
+SteamOS disk       : /dev/sdb
+A/B/dev status     : self=A, other=B
+Creating partition definitions in /efi/SteamOS/partsets ...
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'A' '--' 'steamos-bootconf' 'create' '--image' 'A' '--conf-dir' '/esp/SteamOS/conf' '--efi-dir' '/efi' '--set' 'title' 'A'
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'A' '--' 'grub-mkimage'
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'A' '--' 'update-grub'
+Generating grub configuration file ...
+Found theme: /usr/share/grub/themes/breeze/theme.txt
+Found linux image: /boot/vmlinuz-linux-neptune-616
+Found initrd image: /boot/amd-ucode.img /boot/initramfs-linux-neptune-616.img
+Found fallback initrd image(s) in /boot:  amd-ucode.img initramfs-linux-neptune-616-fallback.img
+Adding boot menu entry for UEFI Firmware Settings ...
+done
+Installing grub configuration file at /efi/EFI/steamos/grub.cfg
+:: Finalizing install part B
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'B' '--' 'mkdir' '-p' '/efi/SteamOS'
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'B' '--' 'mkdir' '-p' '/esp/SteamOS/conf'
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'B' '--' 'steamos-partsets' '/efi/SteamOS/partsets'
+SteamOS root device: /dev/sdb5 (rootfs-B)
+SteamOS disk       : /dev/sdb
+A/B/dev status     : self=B, other=A
+Creating partition definitions in /efi/SteamOS/partsets ...
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'B' '--' 'steamos-bootconf' 'create' '--image' 'B' '--conf-dir' '/esp/SteamOS/conf' '--efi-dir' '/efi' '--set' 'title' 'B'
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'B' '--' 'grub-mkimage'
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'B' '--' 'update-grub'
+Generating grub configuration file ...
+Found theme: /usr/share/grub/themes/breeze/theme.txt
+Found linux image: /boot/vmlinuz-linux-neptune-616
+Found initrd image: /boot/amd-ucode.img /boot/initramfs-linux-neptune-616.img
+Found fallback initrd image(s) in /boot:  amd-ucode.img initramfs-linux-neptune-616-fallback.img
+Adding boot menu entry for UEFI Firmware Settings ...
+done
+Installing grub configuration file at /efi/EFI/steamos/grub.cfg
+:: Finalizing EFI system partition
++ 'steamos-chroot' '--no-overlay' '--disk' '/dev/sdb' '--partset' 'A' '--' 'steamcl-install' '--flags' 'restricted' '--force-extra-removable'
+ESP vfat c12a7328-f81f-11d2-ba4b-00a0c93ec93b on /dev/sdb GPT#1 PARTUUID=70274263-3388-407f-b8a6-d9984b0946ff (/esp)
+Installing bootloader @ /efi/steamos/steamcl.efi (first install, no boot entry yet)
+'/usr/lib/steamos-efi/x86_64-efi/steamcl.efi' -> '/esp/efi/steamos/steamcl.efi'
+'/usr/share/steamos-efi/steamcl-version' -> '/esp/efi/steamos/steamcl-version'
+'/usr/bin/steamos-bootconf' -> '/esp/efi/steamos/steamos-bootconf'
+'/usr/share/steamos-efi/default.pf2' -> '/esp/efi/steamos/fonts/default.pf2'
+Installing bootloader to /esp/efi/boot/bootx64.efi
+'/usr/lib/steamos-efi/x86_64-efi/steamcl.efi' -> '/esp/efi/boot/bootx64.efi'
+'/usr/share/steamos-efi/default.pf2' -> '/esp/efi/boot/fonts/default.pf2'
+Enabling flag @ /efi/steamos/steamcl-restricted
+-> '/esp/efi/steamos/steamcl-restricted'
+Enabling flag @ /efi/boot/steamcl-restricted
+-> '/esp/efi/boot/steamcl-restricted'
+Creating Boot0001 SteamOS
+Reimaging complete.
+
+Choose Proceed to reboot now, or Cancel to stay in the repair image.
++ 'systemctl' 'reboot'
+
+Broadcast message from root@steamdeck on pts/2 (Tue 2026-12-01 17:11:54 PST):
+
+The system will reboot now!
+
+Connection to 192.168.122.119 closed by remote host.
+Connection to 192.168.122.119 closed.
+laco@Unknown:~$ 
+
