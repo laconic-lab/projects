@@ -26,3 +26,14 @@ No host configuration was changed as part of the audit. The documents distinguis
 ## Operating rules
 
 Diagnose before modifying. Back up before approved edits. Never publish private keys or secrets. Do not change SSH, firewall, service, or key configuration without explicit approval.
+
+
+## VMM remote-management integration — implementation in progress
+
+The Linux Mint 22.3 VMM client is being configured to manage the Steam Deck's user-session QEMU/KVM through the existing OpenSSH service. The Flatpak-provided `virt-ssh-helper` is exposed through a user-owned wrapper at `/home/deck/bin/virt-ssh-helper`. The wrapper has been verified when invoked by absolute path; libvirt's non-interactive SSH command still needs `/home/deck/bin` in the remote command `PATH`.
+
+**Planned scoped solution (not yet applied or validated):** permit only the `PATH` variable through OpenSSH `PermitUserEnvironment PATH`, and attach an `environment="PATH=..."` option only to the existing `Linux-Mint-to-Steam-Deck` public-key entry. This preserves public-key-only authentication and avoids a global shell startup change, host package installation, or disabling SteamOS read-only protection.
+
+Target libvirt URI: `qemu+ssh://deck@192.168.1.161/session`.
+
+Status: pending Steam Deck configuration, syntax validation, SSH environment test, and successful VMM connection test.
