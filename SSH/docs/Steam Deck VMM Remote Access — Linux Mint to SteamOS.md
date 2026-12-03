@@ -27,33 +27,32 @@ The management connection and graphical console were verified on 2026-12-03. The
 ```text
 Linux Mint 22.3
   virsh / virt-manager
+  SSH alias: steamdeck-vmm
   dedicated VMM private key
           |
           | SSH TCP 22
           v
 Steam Deck OpenSSH
-  authorized_keys: VMM key with restrict + forced command
+  authorized_keys: restrict + forced command
           |
           v
 /home/deck/bin/virt-ssh-dispatch
-  accepts one exact libvirt-generated command
-          |
-          v
-/home/deck/bin/virt-ssh-helper
-  launches Flatpak virt-ssh-helper
-          |
-          v
-org.virt_manager.virt-manager Flatpak
-          |
-          v
-Deck user-session libvirt sockets
-  /run/user/1000/libvirt/
-          |
-          v
-QEMU/KVM user-session
+       |                         |
+       | exact libvirt command   | other command -> strict Python validation
+       v                         v
+virt-ssh-helper           virt-spice-relay
+Flatpak helper            native /usr/bin/python
+       |                         |
+       v                         v
+Flatpak session libvirt   127.0.0.1:SPICE_PORT
+       |                         |
+       v                         v
+QEMU/KVM user session     loopback-only QEMU SPICE listener
 ```
 
-The Deck does not need native `nc` or a native system libvirt daemon for this integration. The libvirt helper is provided by the installed virt-manager Flatpak and exposed through a user-owned wrapper. The graphical-console SSH subprocess is handled separately by the native-Python relay. Both paths have now been tested successfully.
+The management and console streams are separate SSH subprocesses. The libvirt route uses the Flatpak-provided `virt-ssh-helper`; the graphical-console route uses a user-owned Python relay to connect to the guest's loopback-only SPICE TCP listener. Neither route requires a general shell or SSH TCP forwarding.
+
+The Deck does not need native `nc` or a native system libvirt daemon for this integration. The libvirt helper is provided by the installed virt-manager Flatpak and exposed through a user-owned wrapper. Both management and graphical-console paths have been runtime-tested.
 
 ## 3. Dedicated client key
 
@@ -208,58 +207,56 @@ Do not change the dispatcher to accept `/system`, install packages, enable syste
 
 ### GUI connection status
 
-The GUI's generic Add Connection workflow initially produced a `/system` URI, which is not the session target used by this project. The verified workflow is to launch virt-manager with the explicit `/session` URI and dedicated key file:
+The generic Add Connection workflow initially produced a `/system` URI, which is not the session target used by this project. The verified workflow is to launch virt-manager with the explicit `/session` URI and dedicated key file:
 
 ```bash
 virt-manager --connect 'qemu+ssh://deck@steamdeck-vmm/session?keyfile=/home/laco/.ssh/id_ed25519_vmm_steamdeck'
 ```
 
-This workflow is now runtime-verified, including successful opening of the Arch VM's graphical SPICE console. Do not select `/system` for this session-only integration.
-
-The virt-manager GUI currently constructs a `/system` URI in the reported Add Connection workflow, and the user cannot edit that URI in the dialog. That creates two separate mismatches: `/system` is not the implemented session target, and the generated URI does not explicitly include the VMM `keyfile` parameter. The `nc: command not found` message does not identify which SSH key the GUI selected. It also does not, by itself, prove that the failed command was the `/system` libvirt management transport. There are two independent netcat use cases in this workflow: libvirt may use a proxy command for the management socket, while virt-manager separately uses `nc` for graphical-console tunnelling. The CLI session connection is proven; the GUI session connection and its selected SSH identity are not yet proven.
-
-A possible client-side way to supply an explicit URI without editing the dialog is to launch virt-manager with the tested URI:
-
-```bash
-virt-manager --connect 'qemu+ssh://deck@192.168.1.161/session?keyfile=/home/laco/.ssh/id_ed25519_vmm_steamdeck'
-```
-
-This launch method is documented here as a proposed next test, not as a verified result. Confirm the installed virt-manager supports the option with `virt-manager --help`. If it opens the session connection successfully, use that URI consistently; do not create or select the `/system` connection.
+This workflow is runtime-verified, including successful opening of the Arch VM's graphical SPICE console. Do not select `/system` for this session-only integration.
 
 ## 8. Implementation audit and SPICE tunnel design
 
-### 8.1 Static audit of the implemented management path
+### 8.1 Security and implementation audit
 
-The implementation recorded above has these positive properties:
+The current implementation has these properties:
 
 - The VMM identity is separate from the general administration identity.
 - The VMM authorized-key entry uses `restrict` and a forced command; it does not grant an interactive shell, PTY, agent forwarding, or SSH TCP forwarding.
-- The dispatcher compares the received command as a literal exact string. It does not evaluate `SSH_ORIGINAL_COMMAND`, expand user-supplied arguments, or accept an arbitrary libvirt URI.
-- The accepted command is translated into a fixed absolute wrapper path and fixed `qemu:///session` argument.
+- The dispatcher matches the exact libvirt management command and invokes the wrapper with a fixed `qemu:///session` argument.
+- Other requests are passed to the Python relay, which validates the complete expected SPICE command before using the parsed port.
+- The relay never executes `SSH_ORIGINAL_COMMAND`, invokes a shell, or evaluates the submitted `nc` script.
 - The wrapper invokes one named Flatpak application command and forwards its arguments as separate shell arguments.
-- The tested CLI URI explicitly selects the dedicated VMM private key.
+- The Mint host alias pins the console SSH process to the dedicated VMM identity.
 
-No weakness requiring an immediate change has been identified in the recorded dispatcher logic. This is a static review of the documented source, not a fresh on-device verification of current file contents, ownership, permissions, `authorized_keys`, or runtime behavior. The successful CLI test remains the latest runtime evidence.
+The current dispatcher and relay were installed on the Deck and their permissions checked. The management and console paths both succeeded at runtime. This is a review of the tested implementation; revalidate after changes to virt-manager, Flatpak, or SteamOS.
 
 ### 8.2 Why the SPICE console needs a separate relay
 
-The virt-manager upstream implementation inspected for this audit uses a second SSH process for graphical consoles. For a Unix-domain SPICE socket, its generated remote command invokes `nc -U <socket-path>`. The implementation also constructs a shell script that probes a netcat option and then executes the selected command. This is independent of the `virt-ssh-helper` process used for libvirt management. In the inspected upstream source, the console subprocess builds its SSH arguments from host, optional port, and optional username; it does not visibly pass the libvirt URI's `keyfile` value as an SSH `-i` argument. Therefore, the URI's explicit key selection for the management connection must not be assumed to select the same identity for the SPICE subprocess. The installed Flatpak version must be checked before treating this source observation as definitive for this machine.
+Virt-manager uses a separate SSH subprocess for graphical-console tunnelling. The installed Mint virt-manager 4.1.0 command was captured directly from `SSH_ORIGINAL_COMMAND`:
 
-The virt-manager maintainer confirms that `virt-ssh-helper` handles libvirt Unix-domain sockets, while virt-manager still uses netcat for graphical-console tunnels; the helper does not currently replace that console relay. See [virt-manager issue #439](https://github.com/virt-manager/virt-manager/issues/439).
+```text
+sh -c 'nc -q 2>&1 | grep "requires an argument" >/dev/null;if [ $? -eq 0 ] ; then   CMD="nc -q 0 127.0.0.1 5900";else   CMD="nc 127.0.0.1 5900";fi;eval "$CMD";'
+```
 
-Consequences for this Steam Deck:
+For this running Arch guest, the console uses a TCP SPICE listener at `127.0.0.1:5900`, not a Unix-domain socket. The Deck's `ss` output and QEMU process configuration confirmed that it is bound only to loopback. Native Python successfully connected to that endpoint before relay implementation.
 
-- Installing `nc` is not the selected design.
-- Exposing a SPICE TCP port on the LAN is not the selected design.
-- Broadening the VMM key into a general shell or enabling SSH TCP forwarding is not acceptable.
-- The existing dispatcher will reject the graphical-console command. This is intentional under the current allowlist, not a defect to fix by allowing arbitrary commands.
-- The relay must carry the SPICE byte stream over the existing SSH stdin/stdout channel and connect only to the intended local Unix socket on the Deck. The console subprocess's SSH identity must also be made deterministic without weakening the forced-command restriction or changing the general administration key.
+The console subprocess does not inherit the libvirt URI's `keyfile` parameter as an SSH `-i` option. The Mint SSH alias `steamdeck-vmm` with `IdentityFile` and `IdentitiesOnly yes` makes identity selection deterministic for this separate process.
+
+The upstream maintainer discussion in [virt-manager issue #439](https://github.com/virt-manager/virt-manager/issues/439) explains why virt-manager's graphical-console tunnel historically uses netcat separately from the libvirt helper. This implementation replaces that remote netcat operation for the observed command template with a native-Python relay.
+
+Security boundaries:
+
+- Do not install `nc` as a workaround.
+- Do not expose the SPICE listener on a LAN interface.
+- Do not enable SSH TCP forwarding or grant a general-purpose shell.
+- Do not execute or `eval` the submitted remote command.
+- Keep the command parser narrow and retest it if virt-manager changes its generated command or port behavior.
 
 ### 8.3 Implemented native-Python SPICE relay
 
 Files:
 
-- `/home/deck/bin/virt-spice-relay`
 - `/home/deck/bin/virt-ssh-dispatch`
 - `/home/deck/bin/virt-spice-relay`
 
