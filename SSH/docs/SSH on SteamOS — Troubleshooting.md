@@ -132,38 +132,48 @@ sudo firewall-cmd --zone=public --list-all
 Do not include private keys or secrets. Review output before posting publicly.
 
 
-## 12. VMM helper lookup failure
+## 12. VMM remote libvirt troubleshooting
 
-### Symptom
-
-virt-manager/libvirt reports an error similar to:
+The VMM CLI session connection was verified on 2026-12-03 with the dedicated key and this URI:
 
 ```text
-sh: line 1: virt-ssh-helper: command not found
+qemu+ssh://deck@192.168.1.161/session?keyfile=/home/laco/.ssh/id_ed25519_vmm_steamdeck
 ```
 
-### Known causes in this setup
+### `virt-ssh-helper: command not found`
 
-- The Deck's Flatpak contains `virt-ssh-helper`, but there is no native host helper in the remote shell PATH.
-- The wrapper `/home/deck/bin/virt-ssh-helper` works when invoked by absolute path.
-- A normal non-interactive SSH remote command uses `/usr/local/sbin:/usr/local/bin:/usr/bin`; it does not read `.bashrc`. A PATH export in `.bashrc` alone is therefore insufficient.
+Check that the client is using the VMM URI with its `keyfile` parameter. The dedicated key's authorized-key entry must have the forced dispatcher. Do not assume the SSH agent will select the correct identity when multiple keys are loaded.
 
-### Read-only test from Linux Mint
+### `VMM SSH dispatcher: rejected command`
+
+The dispatcher received a command string that did not match its exact allowlist. The known libvirt command is:
+
+```text
+sh -c 'virt-ssh-helper 'qemu:///session''
+```
+
+Capture the actual `SSH_ORIGINAL_COMMAND` for diagnosis before changing the allowlist. Do not accept arbitrary commands or arguments.
+
+### `could not proxy traffic: internal error: EOF on stdin`
+
+This occurred when the helper was invoked directly through a plain SSH test without a libvirt client providing its protocol stream. It does not by itself indicate a broken helper. Use the `virsh` end-to-end test.
+
+### `nc: command not found` with a `/system` URI
+
+This indicates the GUI attempted a different system-mode remote transport:
+
+```text
+qemu+ssh://deck@192.168.1.161/system
+```
+
+The current integration is session-only. `/system` targets a system-wide libvirt daemon, which has not been installed or configured on this Deck. Installing netcat alone will not provide that daemon and will not make the system URI equivalent to the session URI. Do not change the dispatcher to accept `/system` or modify SteamOS services as an unreviewed workaround.
+
+### Known-good CLI test from Mint
 
 ```bash
-ssh deck@192.168.1.161 'printf "PATH=%s\\n" "$PATH"; command -v virt-ssh-helper; virt-ssh-helper --version'
+timeout 20s virsh -c 'qemu+ssh://deck@192.168.1.161/session?keyfile=/home/laco/.ssh/id_ed25519_vmm_steamdeck' uri
+
+timeout 20s virsh -c 'qemu+ssh://deck@192.168.1.161/session?keyfile=/home/laco/.ssh/id_ed25519_vmm_steamdeck' list --all
 ```
 
-Expected after the scoped change: PATH begins with `/home/deck/bin`, `command -v` returns `/home/deck/bin/virt-ssh-helper`, and the wrapper prints the Flatpak helper version.
-
-### Configuration checks on the Steam Deck
-
-```bash
-sudo /usr/bin/sshd -t
-sudo /usr/bin/sshd -T | grep '^permituserenvironment '
-grep -n 'Linux-Mint-to-Steam-Deck' ~/.ssh/authorized_keys
-```
-
-The intended policy is `permituserenvironment PATH`, not `yes`. The Mint key entry should contain the `environment="PATH=..."` option; the other authorized key must remain unchanged. Never paste private key material.
-
-If the helper resolves but libvirt still fails, capture the complete error and test the helper directly. Do not change the URI to `command=` as a substitute: libvirt's URI `command` parameter selects the local SSH executable, not the remote helper. Keep the intended URI `qemu+ssh://deck@192.168.1.161/session`.
+See [Steam Deck VMM Remote Access — Linux Mint to SteamOS](./Steam%20Deck%20VMM%20Remote%20Access%20%E2%80%94%20Linux%20Mint%20to%20SteamOS.md) for implementation, GUI status, security restrictions, and recovery.
