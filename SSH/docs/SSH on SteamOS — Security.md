@@ -155,16 +155,16 @@ Not established: remote reachability from each LAN client; reachability from out
 This document is not a security certification or penetration-test report.
 
 
-## 9. VMM PATH environment change — scoped security notes
+## 9. VMM SSH key restrictions
 
-The VMM integration requires the remote `virt-ssh-helper` wrapper in `/home/deck/bin` to be found by a non-interactive SSH command. A proposed implementation uses `PermitUserEnvironment PATH` and adds this option only to the Mint client's existing `Linux-Mint-to-Steam-Deck` authorized-key entry:
+The VMM integration does not use the earlier proposed `PermitUserEnvironment PATH` approach. That experiment was rolled back; the effective SSH setting was verified as `PermitUserEnvironment no`, and the ordinary administration key was restored and tested.
+
+The dedicated VMM key is authorized with:
 
 ```text
-environment="PATH=/home/deck/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"
+restrict,command="/home/deck/bin/virt-ssh-dispatch" ssh-ed25519 <VMM_PUBLIC_KEY> Linux-Mint-to-Steam-Deck-VMM
 ```
 
-**Status: proposed; not yet confirmed applied or tested.** Do not substitute `PermitUserEnvironment yes`: OpenSSH documents that environment processing can create security risks, including in configurations involving variables such as `LD_PRELOAD`. The pattern-list form limits accepted variable names to `PATH`; the per-key option limits which authorized key receives the custom PATH value. No private key material is involved or changed.
+The forced dispatcher accepts only the observed libvirt helper command for `qemu:///session` and invokes the wrapper with a fixed session URI. This avoids granting the VMM key an unrestricted shell and avoids a global PATH environment change. The VMM private key stays on Mint.
 
-The custom PATH includes `/home/deck/bin`, which is user-writable. This is consistent with commands executing as the authenticated `deck` account, but commands resolved through PATH for this key can be influenced by files owned by `deck`. Keep the wrapper and its directory owned by `deck`, executable only as intended, and do not place untrusted scripts in that directory. Preserve the existing PATH entries after the user directory. Reassess after SteamOS, OpenSSH, Flatpak, or wrapper changes.
-
-Validation must confirm the effective setting, successful syntax check, correct environment for a non-interactive SSH command from Mint, and end-to-end libvirt connection. No authentication method, firewall rule, forwarding setting, root-login policy, or SSH service lifecycle should be changed for this task.
+The dispatcher and wrapper are user-owned files under `/home/deck/bin`; protect their ownership, permissions, and contents. Review any future change to the accepted command as a security-sensitive modification. Full implementation and recovery details are in [Steam Deck VMM Remote Access — Linux Mint to SteamOS](./Steam%20Deck%20VMM%20Remote%20Access%20%E2%80%94%20Linux%20Mint%20to%20SteamOS.md).
