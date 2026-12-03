@@ -153,3 +153,18 @@ No remediation was performed during this audit.
 Not established: remote reachability from each LAN client; reachability from outside the LAN; Windows source IP; actual use of forwarding; business need for the broad high-port range; complete Devkit pairing history; full IPv6 firewall reachability.
 
 This document is not a security certification or penetration-test report.
+
+
+## 9. VMM PATH environment change — scoped security notes
+
+The VMM integration requires the remote `virt-ssh-helper` wrapper in `/home/deck/bin` to be found by a non-interactive SSH command. A proposed implementation uses `PermitUserEnvironment PATH` and adds this option only to the Mint client's existing `Linux-Mint-to-Steam-Deck` authorized-key entry:
+
+```text
+environment="PATH=/home/deck/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"
+```
+
+**Status: proposed; not yet confirmed applied or tested.** Do not substitute `PermitUserEnvironment yes`: OpenSSH documents that environment processing can create security risks, including in configurations involving variables such as `LD_PRELOAD`. The pattern-list form limits accepted variable names to `PATH`; the per-key option limits which authorized key receives the custom PATH value. No private key material is involved or changed.
+
+The custom PATH includes `/home/deck/bin`, which is user-writable. This is consistent with commands executing as the authenticated `deck` account, but commands resolved through PATH for this key can be influenced by files owned by `deck`. Keep the wrapper and its directory owned by `deck`, executable only as intended, and do not place untrusted scripts in that directory. Preserve the existing PATH entries after the user directory. Reassess after SteamOS, OpenSSH, Flatpak, or wrapper changes.
+
+Validation must confirm the effective setting, successful syntax check, correct environment for a non-interactive SSH command from Mint, and end-to-end libvirt connection. No authentication method, firewall rule, forwarding setting, root-login policy, or SSH service lifecycle should be changed for this task.
