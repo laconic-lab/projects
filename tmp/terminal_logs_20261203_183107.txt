@@ -1,0 +1,181 @@
+deck@Laco ~$ echo "========== USER RUNTIME =========="
+printf 'XDG_RUNTIME_DIR=%s\n' "$XDG_RUNTIME_DIR"
+ls -la "$XDG_RUNTIME_DIR"
+
+echo
+echo "========== LIBVIRT SOCKETS =========="
+find "$XDG_RUNTIME_DIR" -maxdepth 4 -type s -print 2>/dev/null
+
+echo
+echo "========== SPICE LISTENER =========="
+ss -lntp | grep -E '(:5900|:59[0-9][0-9])' || true
+
+echo
+echo "========== VMM / LIBVIRT PROCESSES =========="
+ps -u deck -o pid,comm,args |
+    grep -E 'virtqemud|virt-ssh-helper|virt-manager|qemu-system' |
+    grep -v grep
+
+echo
+echo "========== FLATPAK DETAILS =========="
+flatpak info org.virt_manager.virt-manager
+========== USER RUNTIME ==========
+XDG_RUNTIME_DIR=/run/user/1000
+total 16
+drwx------ 22 deck deck  840 Dec  3 17:46 .
+drwxr-xr-x  3 root root   60 Nov 30 20:13 ..
+drwx------  6 deck deck  120 Dec  3 02:39 app
+drwx------  2 deck deck   80 Nov 30 21:35 at-spi
+srw-rw-rw-  1 deck deck    0 Nov 30 20:13 bus
+drwxr-xr-x  2 deck deck   60 Nov 30 20:13 cec-audio-control
+drwx------  7 deck deck  140 Nov 30 20:13 containers
+drwx------  5 deck deck  100 Nov 30 20:13 crun
+drwxr-xr-x  2 deck deck  120 Dec  3 18:24 .dbus-proxy
+drwx------  2 deck deck   60 Nov 30 20:13 dconf
+dr-x------  2 deck deck    0 Jan  1  1970 doc
+srw-------  1 deck deck    0 Nov 30 21:35 drkonqi-coredump-launcher
+drwxr-xr-x 15 deck deck  300 Dec  3 18:24 .flatpak
+lrwxrwxrwx  1 deck deck   29 Nov 30 21:35 .flatpak-cache -> /var/tmp/flatpak-cache-SDU4Y3
+drwx------  3 deck deck   80 Nov 30 21:35 .flatpak-helper
+srwxr-xr-x  1 deck deck    0 Nov 30 20:13 gamescope-0
+srwxr-xr-x  1 deck deck    0 Nov 30 20:13 gamescope-0-ei
+-rw-------  1 deck deck    0 Nov 30 20:13 gamescope-0-ei.lock
+-rw-r-----  1 deck deck    0 Nov 30 20:13 gamescope-0.lock
+-rw-r--r--  1 deck deck 3002 Nov 30 20:13 gamescope-environment
+drwx------  2 deck deck  100 Nov 30 20:13 gamescope.SmJ7AAV
+lrwxrwxrwx  1 deck deck   32 Nov 30 20:13 gamescope-stats -> /run/user/1000/gamescope.SmJ7AAV
+-rw-r--r--  1 deck deck    0 Nov 30 20:13 gamescope-stats.lck
+drwx------  2 deck deck  160 Nov 30 20:13 gnupg
+-rw-------  1 deck deck  314 Nov 30 21:35 iceauth_NziIow
+-rw-r--r--  1 deck deck   70 Nov 30 21:35 KSMserver__0
+-rw-------  1 deck deck    0 Nov 30 21:35 kwin-xwayland-eis-socket.22727.lock
+drwx-----T  3 deck deck   60 Nov 30 20:13 libpod
+drwxr-xr-x  2 deck deck   60 Nov 30 20:13 netns
+drwxr-xr-x  2 deck deck   60 Nov 30 20:13 p11-kit
+srw-rw-rw-  1 deck deck    0 Nov 30 20:13 pipewire-0
+-rw-r-----  1 deck deck    0 Nov 30 20:13 pipewire-0.lock
+srw-rw-rw-  1 deck deck    0 Nov 30 20:13 pipewire-0-manager
+-rw-r-----  1 deck deck    0 Nov 30 20:13 pipewire-0-manager.lock
+drwx------  2 deck deck   80 Nov 30 20:13 pulse
+drwxr-xr-x  4 deck deck  100 Nov 30 20:13 speech-dispatcher
+drwxr-xr-x 11 deck deck  340 Dec  2 11:28 systemd
+drwxr-xr-x  3 deck deck   60 Nov 30 20:13 varlink
+srwxr-xr-x  1 deck deck    0 Nov 30 21:35 wayland-0
+-rw-r-----  1 deck deck    0 Nov 30 21:35 wayland-0.lock
+-rw-------  1 deck deck   94 Nov 30 21:35 xauth_gucXuV
+drwxr-xr-x  3 deck deck   60 Nov 30 21:35 xdg-desktop-portal-kde
+
+========== LIBVIRT SOCKETS ==========
+/run/user/1000/.dbus-proxy/a11y-bus-proxy-KW9RZ3
+/run/user/1000/.dbus-proxy/session-bus-proxy-50DTZ3
+/run/user/1000/.dbus-proxy/a11y-bus-proxy-ZE40Z3
+/run/user/1000/.dbus-proxy/session-bus-proxy-5060Z3
+/run/user/1000/.flatpak/wl/wayland-ZXU1Z3
+/run/user/1000/.flatpak/wl/wayland-AJIPZ3
+/run/user/1000/.flatpak/wl/wayland-UJX6Z3
+/run/user/1000/.flatpak/wl/wayland-N8STZ3
+/run/user/1000/.flatpak/wl/wayland-4TCTZ3
+/run/user/1000/.flatpak/wl/wayland-4L60Z3
+/run/user/1000/.flatpak/wl/wayland-AEXVZ3
+/run/user/1000/.flatpak/wl/wayland-SWK8Z3
+/run/user/1000/.flatpak/wl/wayland-V6CB03
+/run/user/1000/.flatpak/wl/wayland-Y56RZ3
+/run/user/1000/.flatpak/wl/wayland-WCG2Z3
+/run/user/1000/.flatpak/wl/wayland-O7R1Z3
+/run/user/1000/.flatpak/wl/wayland-0MFSZ3
+/run/user/1000/.flatpak/wl/wayland-VR7PZ3
+/run/user/1000/.flatpak/wl/wayland-LHVQZ3
+/run/user/1000/.flatpak/wl/wayland-I13WZ3
+/run/user/1000/.flatpak/wl/wayland-RQ47Z3
+/run/user/1000/.flatpak/wl/wayland-BS2ZZ3
+/run/user/1000/.flatpak/wl/wayland-S9F5Z3
+/run/user/1000/.flatpak/wl/wayland-PL18Z3
+/run/user/1000/.flatpak/wl/wayland-TVUTZ3
+/run/user/1000/.flatpak/wl/wayland-0RCA03
+/run/user/1000/.flatpak/wl/wayland-L2Y6Z3
+/run/user/1000/.flatpak/wl/wayland-OLQ6Z3
+/run/user/1000/.flatpak/wl/wayland-2T52Z3
+/run/user/1000/.flatpak/wl/wayland-IFI5Z3
+/run/user/1000/.flatpak/wl/wayland-JQVYZ3
+/run/user/1000/.flatpak/wl/wayland-O2QZZ3
+/run/user/1000/.flatpak/wl/wayland-PD7UZ3
+/run/user/1000/.flatpak/wl/wayland-6TYRZ3
+/run/user/1000/.flatpak/wl/wayland-4UJ5Z3
+/run/user/1000/.flatpak/wl/wayland-UWHDZ3
+/run/user/1000/.flatpak/wl/wayland-PSXJZ3
+/run/user/1000/.flatpak/wl/wayland-AVB7Y3
+/run/user/1000/.flatpak/wl/wayland-L8VCZ3
+/run/user/1000/.flatpak/wl/wayland-JVP6Y3
+/run/user/1000/.flatpak/wl/wayland-U4UJZ3
+/run/user/1000/.flatpak/wl/wayland-6UEAZ3
+/run/user/1000/.flatpak/wl/wayland-62ZEZ3
+/run/user/1000/.flatpak/wl/wayland-ES6GZ3
+/run/user/1000/.flatpak/wl/wayland-V7F7Y3
+/run/user/1000/.flatpak/wl/wayland-X1BBZ3
+/run/user/1000/.flatpak-helper/pkcs11-flatpak-24397
+/run/user/1000/drkonqi-coredump-launcher
+/run/user/1000/wayland-0
+/run/user/1000/at-spi/bus_0
+/run/user/1000/at-spi/bus
+/run/user/1000/gamescope-0-ei
+/run/user/1000/gamescope-0
+/run/user/1000/speech-dispatcher/speechd.sock
+/run/user/1000/pipewire-0-manager
+/run/user/1000/pipewire-0
+/run/user/1000/pulse/native
+/run/user/1000/p11-kit/pkcs11
+/run/user/1000/gnupg/S.keyboxd
+/run/user/1000/gnupg/S.gpg-agent
+/run/user/1000/gnupg/S.gpg-agent.ssh
+/run/user/1000/gnupg/S.gpg-agent.extra
+/run/user/1000/gnupg/S.gpg-agent.browser
+/run/user/1000/gnupg/S.dirmngr
+/run/user/1000/bus
+/run/user/1000/cec-audio-control/org.pipewire.ExternalVolume
+/run/user/1000/systemd/io.systemd.StorageProvider/fs
+/run/user/1000/systemd/machine/io.systemd.Machine
+/run/user/1000/systemd/io.systemd.JournalAccess
+/run/user/1000/systemd/io.systemd.Import
+/run/user/1000/systemd/io.systemd.AskPassword
+/run/user/1000/systemd/report/io.systemd.Manager
+/run/user/1000/systemd/io.systemd.Manager
+/run/user/1000/systemd/private
+/run/user/1000/systemd/notify
+/run/user/1000/systemd/inaccessible/sock
+
+========== SPICE LISTENER ==========
+LISTEN 0      4096       127.0.0.1:5900       0.0.0.0:*    users:(("qemu-system-x86",pid=362012,fd=13))
+
+========== VMM / LIBVIRT PROCESSES ==========
+ 358573 bwrap           bwrap --args 75 -- virt-manager
+ 358585 bwrap           bwrap --args 75 -- virt-manager
+ 358586 python3         python3 /app/bin/virt-manager
+ 358598 virtqemud       /app/bin/virtqemud --timeout=120
+ 359311 bwrap           bwrap --args 75 -- virt-ssh-helper qemu:///session
+ 359322 bwrap           bwrap --args 75 -- virt-ssh-helper qemu:///session
+ 359323 virt-ssh-helper virt-ssh-helper qemu:///session
+ 362012 qemu-system-x86 /app/lib/extensions/bin/qemu-system-x86_64 -name guest=archlinux,debug-threads=on -S -object {"qom-type":"secret","id":"masterKey0","format":"raw","file":"/home/deck/.var/app/org.virt_manager.virt-manager/config/libvirt/qemu/lib/domain-4-archlinux/master-key.aes"} -machine pc-q35-11.0,usb=off,vmport=off,dump-guest-core=off,memory-backend=pc.ram,hpet=off,acpi=on -accel kvm -cpu host,migratable=on -m size=8388608k -object {"qom-type":"memory-backend-ram","id":"pc.ram","size":8589934592} -overcommit mem-lock=off -smp 4,sockets=4,cores=1,threads=1 -uuid 0548f312-6c0b-4baa-9570-0ff72cfce95b -no-user-config -nodefaults -chardev socket,id=charmonitor,fd=33,server=on,wait=off -mon chardev=charmonitor,id=monitor,mode=control -rtc base=utc,driftfix=slew -global kvm-pit.lost_tick_policy=delay -no-shutdown -global ICH9-LPC.disable_s3=1 -global ICH9-LPC.disable_s4=1 -boot strict=on -device {"driver":"pcie-root-port","port":16,"chassis":1,"id":"pci.1","bus":"pcie.0","multifunction":true,"addr":"0x2"} -device {"driver":"pcie-root-port","port":17,"chassis":2,"id":"pci.2","bus":"pcie.0","addr":"0x2.0x1"} -device {"driver":"pcie-root-port","port":18,"chassis":3,"id":"pci.3","bus":"pcie.0","addr":"0x2.0x2"} -device {"driver":"pcie-root-port","port":19,"chassis":4,"id":"pci.4","bus":"pcie.0","addr":"0x2.0x3"} -device {"driver":"pcie-root-port","port":20,"chassis":5,"id":"pci.5","bus":"pcie.0","addr":"0x2.0x4"} -device {"driver":"pcie-root-port","port":21,"chassis":6,"id":"pci.6","bus":"pcie.0","addr":"0x2.0x5"} -device {"driver":"pcie-root-port","port":22,"chassis":7,"id":"pci.7","bus":"pcie.0","addr":"0x2.0x6"} -device {"driver":"pcie-root-port","port":23,"chassis":8,"id":"pci.8","bus":"pcie.0","addr":"0x2.0x7"} -device {"driver":"pcie-root-port","port":24,"chassis":9,"id":"pci.9","bus":"pcie.0","multifunction":true,"addr":"0x3"} -device {"driver":"pcie-root-port","port":25,"chassis":10,"id":"pci.10","bus":"pcie.0","addr":"0x3.0x1"} -device {"driver":"pcie-root-port","port":26,"chassis":11,"id":"pci.11","bus":"pcie.0","addr":"0x3.0x2"} -device {"driver":"pcie-root-port","port":27,"chassis":12,"id":"pci.12","bus":"pcie.0","addr":"0x3.0x3"} -device {"driver":"pcie-root-port","port":28,"chassis":13,"id":"pci.13","bus":"pcie.0","addr":"0x3.0x4"} -device {"driver":"pcie-root-port","port":29,"chassis":14,"id":"pci.14","bus":"pcie.0","addr":"0x3.0x5"} -device {"driver":"qemu-xhci","p2":15,"p3":15,"id":"usb","bus":"pci.2","addr":"0x0"} -device {"driver":"virtio-serial-pci","id":"virtio-serial0","bus":"pci.3","addr":"0x0"} -blockdev {"driver":"file","filename":"/home/deck/.var/app/org.virt_manager.virt-manager/data/images/archlinux.qcow2","node-name":"libvirt-1-storage","auto-read-only":true,"discard":"unmap"} -blockdev {"node-name":"libvirt-1-format","read-only":false,"driver":"qcow2","file":"libvirt-1-storage","backing":null} -device {"driver":"virtio-blk-pci","bus":"pci.4","addr":"0x0","drive":"libvirt-1-format","id":"virtio-disk0","bootindex":1} -netdev {"type":"user","id":"hostnet0"} -device {"driver":"virtio-net-pci","netdev":"hostnet0","id":"net0","mac":"52:54:00:c9:97:be","bus":"pci.1","addr":"0x0"} -chardev pty,id=charserial0 -device {"driver":"isa-serial","chardev":"charserial0","id":"serial0","index":0} -chardev socket,id=charchannel0,fd=32,server=on,wait=off -device {"driver":"virtserialport","bus":"virtio-serial0.0","nr":1,"chardev":"charchannel0","id":"channel0","name":"org.qemu.guest_agent.0"} -chardev spicevmc,id=charchannel1,name=vdagent -device {"driver":"virtserialport","bus":"virtio-serial0.0","nr":2,"chardev":"charchannel1","id":"channel1","name":"com.redhat.spice.0"} -device {"driver":"usb-tablet","id":"input0","bus":"usb.0","port":"1"} -audiodev {"id":"audio1","driver":"spice"} -spice port=5900,addr=127.0.0.1,disable-ticketing=on,image-compression=off,seamless-migration=on -device {"driver":"virtio-vga","id":"video0","max_outputs":1,"bus":"pcie.0","addr":"0x1"} -device {"driver":"ich9-intel-hda","id":"sound0","bus":"pcie.0","addr":"0x1b"} -device {"driver":"hda-duplex","id":"sound0-codec0","bus":"sound0.0","cad":0,"audiodev":"audio1"} -global ICH9-LPC.noreboot=off -watchdog-action reset -chardev spicevmc,id=charredir0,name=usbredir -device {"driver":"usb-redir","chardev":"charredir0","id":"redir0","bus":"usb.0","port":"2"} -chardev spicevmc,id=charredir1,name=usbredir -device {"driver":"usb-redir","chardev":"charredir1","id":"redir1","bus":"usb.0","port":"3"} -device {"driver":"virtio-balloon-pci","id":"balloon0","bus":"pci.5","addr":"0x0"} -object {"qom-type":"rng-random","id":"objrng0","filename":"/dev/urandom"} -device {"driver":"virtio-rng-pci","rng":"objrng0","id":"rng0","bus":"pci.6","addr":"0x0"} -sandbox on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny -msg timestamp=on
+
+========== FLATPAK DETAILS ==========
+
+Virtual Machine Manager - Graphically manage KVM, Xen, or LXC via libvirt
+
+            ID: org.virt_manager.virt-manager
+           Ref: app/org.virt_manager.virt-manager/x86_64/stable
+          Arch: x86_64
+        Branch: stable
+       Version: 5.1.0
+       License: GPL-2.0+
+        Origin: flathub
+    Collection: org.flathub.Stable
+  Installation: system
+Installed Size: 63.6 MB
+       Runtime: org.freedesktop.Platform/x86_64/25.08
+           Sdk: org.freedesktop.Sdk/x86_64/25.08
+
+        Commit: de069b456f8a0f8a4febc18af92c82d4aabc03f187ed8d6d71373476e5055176
+        Parent: 57df732ad859895bec0ce7e8f9c818c4b2a4a92eba1420f29367ad24b7ce8301
+       Subject: Update pygobject, libvirt, libvirt-python and 3 more modules (90dd18f60225)
+          Date: 2026-12-01 20:52:13 +0000
+deck@Laco ~$ 
+
