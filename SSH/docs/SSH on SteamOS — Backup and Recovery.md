@@ -94,3 +94,15 @@ Verify backup provenance and integrity, confirm it belongs to this host and inte
 ## Limitations
 
 No complete SSH recovery drill was performed, and no backup archive was created during this documentation task. This document records a recovery approach; it does not claim a tested recovery package exists.
+
+
+## VMM integration files (if the pending change is applied)
+
+The following user and SSH configuration files are relevant to the VMM helper lookup:
+
+- `/home/deck/bin/virt-ssh-helper` — user-owned wrapper that launches the Flatpak helper.
+- `/home/deck/.bashrc` — currently contains a PATH export, although non-interactive SSH command shells do not read it; a timestamped backup was reported at `/home/deck/.bashrc.backup-vmm`.
+- `/etc/ssh/sshd_config.d/00-lan-admin.conf` — planned location for the `PermitUserEnvironment PATH` policy line.
+- `/home/deck/.ssh/authorized_keys` — planned per-key `environment="PATH=..."` option on the Mint key entry.
+
+Before applying the pending SSH change, create fresh timestamped backups of the exact current versions of the policy drop-in and `authorized_keys`. Do not assume an earlier backup is current. Do not copy private keys into the repository. Record the backup paths and verify the originals remain readable.
