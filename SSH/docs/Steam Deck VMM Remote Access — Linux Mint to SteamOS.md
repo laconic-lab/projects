@@ -211,7 +211,7 @@ No weakness requiring an immediate change has been identified in the recorded di
 
 ### 8.2 Why the SPICE console needs a separate relay
 
-The virt-manager upstream implementation inspected for this audit uses a second SSH process for graphical consoles. For a Unix-domain SPICE socket, its generated remote command invokes `nc -U <socket-path>`. The implementation also constructs a shell script that probes a netcat option and then executes the selected command. This is independent of the `virt-ssh-helper` process used for libvirt management.
+The virt-manager upstream implementation inspected for this audit uses a second SSH process for graphical consoles. For a Unix-domain SPICE socket, its generated remote command invokes `nc -U <socket-path>`. The implementation also constructs a shell script that probes a netcat option and then executes the selected command. This is independent of the `virt-ssh-helper` process used for libvirt management. In the inspected upstream source, the console subprocess builds its SSH arguments from host, optional port, and optional username; it does not visibly pass the libvirt URI's `keyfile` value as an SSH `-i` argument. Therefore, the URI's explicit key selection for the management connection must not be assumed to select the same identity for the SPICE subprocess. The installed Flatpak version must be checked before treating this source observation as definitive for this machine.
 
 The virt-manager maintainer confirms that `virt-ssh-helper` handles libvirt Unix-domain sockets, while virt-manager still uses netcat for graphical-console tunnels; the helper does not currently replace that console relay. See [virt-manager issue #439](https://github.com/virt-manager/virt-manager/issues/439).
 
@@ -221,7 +221,7 @@ Consequences for this Steam Deck:
 - Exposing a SPICE TCP port on the LAN is not the selected design.
 - Broadening the VMM key into a general shell or enabling SSH TCP forwarding is not acceptable.
 - The existing dispatcher will reject the graphical-console command. This is intentional under the current allowlist, not a defect to fix by allowing arbitrary commands.
-- The relay must carry the SPICE byte stream over the existing SSH stdin/stdout channel and connect only to the intended local Unix socket on the Deck.
+- The relay must carry the SPICE byte stream over the existing SSH stdin/stdout channel and connect only to the intended local Unix socket on the Deck. The console subprocess's SSH identity must also be made deterministic without weakening the forced-command restriction or changing the general administration key.
 
 ### 8.3 Approved design, not yet implemented
 
@@ -247,6 +247,7 @@ The actual socket directory and filename pattern must be established from a real
 | Libvirt management helper | CLI `/session` connection and empty inventory succeeded | Runtime verified |
 | `/system` target | Not configured; must not be treated as `/session` | Confirmed design boundary |
 | SPICE tunnel mechanism | Separate SSH process; upstream uses remote `nc` for Unix sockets | Source verified; installed-version command capture pending |
+| SPICE SSH identity | Inspected upstream console subprocess does not pass the URI keyfile as `-i` | Installed-version behavior and selected key pending |
 | Purpose-built relay | Required to preserve SSH-only console transport without installing `nc` | Approved design; not implemented |
 | Socket path validation | Must be grounded in actual libvirt domain XML/runtime | Pending guest creation |
 | GUI console | Not yet tested successfully | Pending |
@@ -257,7 +258,7 @@ After a test guest exists and before changing the dispatcher, capture the actual
 
 On the Steam Deck, temporarily log only the received command to a user-owned file with restrictive permissions, using a controlled test window; remove the diagnostic logging after capture. Also inspect the guest's graphics configuration and socket path using `virsh dumpxml <domain>` from the session connection. Confirm the socket exists and is a Unix socket, and record its owner, group, mode, and parent directory permissions.
 
-On Linux Mint, capture virt-manager's version and the console connection attempt's error output. Test with the explicit `/session` URI and the dedicated key. The result must distinguish management connection success from console tunnel success.
+On Linux Mint, capture virt-manager's version and the console connection attempt's error output. Test with the explicit `/session` URI and the dedicated key. The result must distinguish management connection success from console tunnel success. Record which SSH identity the console subprocess actually offers; do not infer it from the libvirt URI's `keyfile` parameter.
 
 Do not change the dispatcher or add a relay until these runtime values are available and reviewed.
 
@@ -328,7 +329,7 @@ After a SteamOS or Flatpak update, verify the wrapper still launches, check the 
 - **2026-12-03:** Flatpak helper wrapper and fixed-session dispatcher created under `/home/deck/bin`.
 - **2026-12-03:** Captured libvirt's exact SSH command and adjusted the dispatcher to match it.
 - **2026-12-03:** `virsh` remote URI and `list --all` tests succeeded using the dedicated VMM key and `/session`.
-- **2026-12-03:** Static audit confirmed that virt-manager's graphical-console tunnel is separate from the libvirt helper path and invokes remote netcat for Unix-socket consoles; see the implementation audit section.
+- **2026-12-03:** Static audit confirmed that virt-manager's graphical-console tunnel is separate from the libvirt helper path, invokes remote netcat for Unix-socket consoles, and may use a separate SSH identity-selection path from the libvirt URI; see the implementation audit section.
 - **2026-12-03:** Approved a restricted user-space SPICE relay design; no relay or dispatcher change has been made yet.
 - **Pending:** capture the exact graphical-console SSH command and socket path from the installed Flatpak with a test guest.
 - **Pending:** virt-manager GUI connection and SPICE console verification using the explicit `/session` URI.
