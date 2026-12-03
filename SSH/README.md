@@ -28,12 +28,14 @@ No host configuration was changed as part of the audit. The documents distinguis
 Diagnose before modifying. Back up before approved edits. Never publish private keys or secrets. Do not change SSH, firewall, service, or key configuration without explicit approval.
 
 
-## VMM remote-management integration — implementation in progress
+## VMM remote-management integration — CLI session access verified (2026-12-03)
 
-The Linux Mint 22.3 VMM client is being configured to manage the Steam Deck's user-session QEMU/KVM through the existing OpenSSH service. The Flatpak-provided `virt-ssh-helper` is exposed through a user-owned wrapper at `/home/deck/bin/virt-ssh-helper`. The wrapper has been verified when invoked by absolute path; libvirt's non-interactive SSH command still needs `/home/deck/bin` in the remote command `PATH`.
+A dedicated Mint ED25519 key and restricted forced-command dispatcher now provide a tested remote libvirt **user-session** connection through the Deck's virt-manager Flatpak helper.
 
-**Planned scoped solution (not yet applied or validated):** permit only the `PATH` variable through OpenSSH `PermitUserEnvironment PATH`, and attach an `environment="PATH=..."` option only to the existing `Linux-Mint-to-Steam-Deck` public-key entry. This preserves public-key-only authentication and avoids a global shell startup change, host package installation, or disabling SteamOS read-only protection.
+- Dedicated VMM key fingerprint: `SHA256:pE2DyTecsF8+XYy3VRM3SXhb/Rp67FTYMOzTQLlv+bs`.
+- Working URI: `qemu+ssh://deck@192.168.1.161/session?keyfile=/home/laco/.ssh/id_ed25519_vmm_steamdeck`.
+- `virsh uri` and `virsh list --all` both completed successfully on 2026-12-03.
+- The GUI's reported `/system` URI is a different target and is not supported by this session-only integration. GUI connection with an explicit `/session` URI remains to be tested.
+- No native host libvirt installation, SSH daemon policy change, or firewall change was made for this integration.
 
-Target libvirt URI: `qemu+ssh://deck@192.168.1.161/session`.
-
-Status: pending Steam Deck configuration, syntax validation, SSH environment test, and successful VMM connection test.
+See [Steam Deck VMM Remote Access — Linux Mint to SteamOS](./docs/Steam%20Deck%20VMM%20Remote%20Access%20%E2%80%94%20Linux%20Mint%20to%20SteamOS.md) for the architecture, exact scripts, key restrictions, tested URI, GUI distinction, recovery notes, and troubleshooting.
