@@ -85,8 +85,8 @@ File: `/home/deck/bin/virt-ssh-helper`
 
 ```sh
 #!/bin/sh
-exec /usr/bin/flatpak run \\
-  --command=virt-ssh-helper \\
+exec /usr/bin/flatpak run \
+  --command=virt-ssh-helper \
   org.virt_manager.virt-manager "$@"
 ```
 
@@ -111,7 +111,7 @@ case "$SSH_ORIGINAL_COMMAND" in
         exec /home/deck/bin/virt-ssh-helper qemu:///session
         ;;
     *)
-        printf '%s\\n' "VMM SSH dispatcher: rejected command" >&2
+        printf '%s\n' "VMM SSH dispatcher: rejected command" >&2
         exit 126
         ;;
 esac
