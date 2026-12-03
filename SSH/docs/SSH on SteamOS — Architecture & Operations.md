@@ -219,48 +219,16 @@ Not established: complete external port reachability, Windows client reachabilit
 
 ## 12. VMM remote-management integration (2026-12-03)
 
-### Intended architecture
+The Linux Mint VMM integration is now implemented and its CLI connection to the Steam Deck's **user-session** libvirt has been tested successfully. It uses a dedicated ED25519 key, a per-key forced command with `restrict`, a user-owned dispatcher, and the `virt-ssh-helper` bundled in the Deck's virt-manager Flatpak.
+
+The working URI includes the dedicated key explicitly:
 
 ```text
-Linux Mint 22.3 / virt-manager 5.1.0
-        |
-        | qemu+ssh / existing SSH public-key authentication
-        v
-Steam Deck OLED / sshd / account deck
-        |
-        | non-interactive remote command; PATH supplied for the Mint key
-        v
-/home/deck/bin/virt-ssh-helper
-        |
-        | Flatpak command dispatch
-        v
-org.virt_manager.virt-manager Flatpak
-        |
-        v
-user-session libvirt sockets under /run/user/1000/libvirt/
-        |
-        v
-QEMU/KVM user-session guests
+qemu+ssh://deck@192.168.1.161/session?keyfile=/home/laco/.ssh/id_ed25519_vmm_steamdeck
 ```
 
-The Steam Deck does not have a native host `virt-ssh-helper` or native system libvirt daemon. The helper is supplied by the installed virt-manager Flatpak. A user-owned wrapper in `/home/deck/bin` launches that Flatpak command. This avoids installing host virtualization packages or changing SteamOS system binaries.
+The VMM key fingerprint is `SHA256:pE2DyTecsF8+XYy3VRM3SXhb/Rp67FTYMOzTQLlv+bs`. The Mint administration key remains separate and unchanged. No SSH daemon configuration, firewall policy, or SteamOS system files were modified for this integration.
 
-### Observed integration state
+**Session/system distinction:** the integration is limited to `/session`. The virt-manager GUI workflow reported by the user constructs a `/system` URI, which targets a different system-wide libvirt daemon. That mode has not been installed or configured on the Deck. The GUI's `nc: command not found` error is associated with that different transport path; installing netcat alone would not provide a system libvirt daemon. GUI use with an explicit session URI remains pending.
 
-- Mint client: `192.168.1.169`; Steam Deck: `192.168.1.161`.
-- Intended URI: `qemu+ssh://deck@192.168.1.161/session`.
-- Flatpak helper version observed: `12.10.0`.
-- `/home/deck/bin/virt-ssh-helper` wrapper exists and is executable; direct local and SSH invocation by absolute path returned the helper version.
-- The normal non-interactive SSH remote-command environment uses `/usr/local/sbin:/usr/local/bin:/usr/bin`; it does not read `.bashrc`. Therefore adding `~/bin` to `.bashrc` alone did not solve helper lookup.
-- Proposed narrow fix: `PermitUserEnvironment PATH` plus an `environment="PATH=..."` option on the Mint client's existing `Linux-Mint-to-Steam-Deck` authorized-key line. Only the PATH variable is accepted; only the Mint key is assigned the custom PATH. This is a proposed change, not a verified applied configuration.
-
-### Validation still required
-
-1. Back up the exact SSH policy and authorized-key files.
-2. Apply the scoped PATH environment change without altering authentication, firewall, forwarding, or service settings.
-3. Run `sshd -t` and inspect effective `PermitUserEnvironment`.
-4. From Mint, verify the ordinary non-interactive SSH command sees `/home/deck/bin` and resolves `virt-ssh-helper`.
-5. Test `qemu+ssh://deck@192.168.1.161/session` with libvirt/virt-manager and verify the expected user-session connection and VM inventory.
-6. Keep the existing SSH session open until a fresh independent login succeeds.
-
-No VMM connection is recorded as successful until the end-to-end test passes.
+See [Steam Deck VMM Remote Access — Linux Mint to SteamOS](./Steam%20Deck%20VMM%20Remote%20Access%20%E2%80%94%20Linux%20Mint%20to%20SteamOS.md) for exact helper/dispatcher contents, key restrictions, validation commands, lifecycle, and recovery details.
