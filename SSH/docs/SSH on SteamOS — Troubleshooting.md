@@ -130,3 +130,40 @@ sudo firewall-cmd --zone=public --list-all
 ```
 
 Do not include private keys or secrets. Review output before posting publicly.
+
+
+## 12. VMM helper lookup failure
+
+### Symptom
+
+virt-manager/libvirt reports an error similar to:
+
+```text
+sh: line 1: virt-ssh-helper: command not found
+```
+
+### Known causes in this setup
+
+- The Deck's Flatpak contains `virt-ssh-helper`, but there is no native host helper in the remote shell PATH.
+- The wrapper `/home/deck/bin/virt-ssh-helper` works when invoked by absolute path.
+- A normal non-interactive SSH remote command uses `/usr/local/sbin:/usr/local/bin:/usr/bin`; it does not read `.bashrc`. A PATH export in `.bashrc` alone is therefore insufficient.
+
+### Read-only test from Linux Mint
+
+```bash
+ssh deck@192.168.1.161 'printf "PATH=%s\\n" "$PATH"; command -v virt-ssh-helper; virt-ssh-helper --version'
+```
+
+Expected after the scoped change: PATH begins with `/home/deck/bin`, `command -v` returns `/home/deck/bin/virt-ssh-helper`, and the wrapper prints the Flatpak helper version.
+
+### Configuration checks on the Steam Deck
+
+```bash
+sudo /usr/bin/sshd -t
+sudo /usr/bin/sshd -T | grep '^permituserenvironment '
+grep -n 'Linux-Mint-to-Steam-Deck' ~/.ssh/authorized_keys
+```
+
+The intended policy is `permituserenvironment PATH`, not `yes`. The Mint key entry should contain the `environment="PATH=..."` option; the other authorized key must remain unchanged. Never paste private key material.
+
+If the helper resolves but libvirt still fails, capture the complete error and test the helper directly. Do not change the URI to `command=` as a substitute: libvirt's URI `command` parameter selects the local SSH executable, not the remote helper. Keep the intended URI `qemu+ssh://deck@192.168.1.161/session`.
