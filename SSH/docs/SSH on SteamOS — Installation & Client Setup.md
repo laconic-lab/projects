@@ -114,3 +114,44 @@ Before a future deployment:
 9. Record the actual resulting state.
 
 This guide deliberately does not provide a blind install script: the current task documents an existing installation and does not authorize a fresh deployment.
+
+
+## 9. Linux Mint virt-manager remote connection (implementation pending)
+
+### Prerequisites already observed
+
+- Mint 22.3 client at `192.168.1.169`, with virt-manager installed.
+- Steam Deck SSH service already active; public-key-only authentication remains the baseline.
+- Deck Flatpak `org.virt_manager.virt-manager` 5.1.0 includes `virt-ssh-helper` 12.10.0.
+- User-owned executable wrapper exists at `/home/deck/bin/virt-ssh-helper`:
+
+```sh
+#!/bin/sh
+exec /usr/bin/flatpak run \
+  --command=virt-ssh-helper \
+  org.virt_manager.virt-manager "$@"
+```
+
+The wrapper was successfully invoked by absolute path locally and over SSH. Do not install a native helper into `/usr/bin` or `/usr/local/bin`; do not disable SteamOS read-only protection.
+
+### Why PATH is needed
+
+libvirt's SSH transport invokes `virt-ssh-helper` by name on the remote host. The ordinary SSH non-interactive command shell was observed with PATH `/usr/local/sbin:/usr/local/bin:/usr/bin`, which excludes `/home/deck/bin`. `.bashrc` is not read for this remote command, so adding a PATH export there does not solve the helper lookup.
+
+### Planned SSH environment change — not yet applied
+
+1. Back up `/etc/ssh/sshd_config.d/00-lan-admin.conf` and `/home/deck/.ssh/authorized_keys`.
+2. Add `PermitUserEnvironment PATH` to the local SSH policy drop-in. This permits only the named `PATH` variable from authorized-key environment options; do not use `PermitUserEnvironment yes`.
+3. Add `environment="PATH=/home/deck/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"` to the existing authorized-key entry whose comment is `Linux-Mint-to-Steam-Deck`. Do not change key material or other key entries.
+4. Validate with `sudo /usr/bin/sshd -t`; inspect `sudo /usr/bin/sshd -T | grep '^permituserenvironment '`. Keep an existing session open and test a new SSH session before closing it.
+5. From Mint, test `ssh deck@192.168.1.161 'printf "PATH=%s\\n" "$PATH"; command -v virt-ssh-helper; virt-ssh-helper --version'` and then test libvirt/virt-manager.
+
+If the Mint key entry cannot be uniquely identified, stop and inspect the public-key file before editing. Do not use a broad search-and-replace across all keys.
+
+### Target connection
+
+```text
+qemu+ssh://deck@192.168.1.161/session
+```
+
+This selects the Deck user's libvirt session, not a system-wide libvirt daemon. It does not imply ARM emulation or guest architecture compatibility; guests use the configured QEMU architecture and host capabilities.
