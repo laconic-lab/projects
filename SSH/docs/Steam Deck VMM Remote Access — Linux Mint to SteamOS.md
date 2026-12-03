@@ -178,13 +178,13 @@ is therefore not compatible with the currently tested session-only dispatcher. T
 sh: line 1: nc: command not found
 ```
 
-indicates that this attempted connection is taking a different remote transport path that expects `nc` (netcat). Installing netcat alone would not create or enable a system libvirt daemon and would not make `/system` equivalent to `/session`.
+shows that the attempted remote command tried to execute `nc` (netcat), which was not found. This is consistent with the GUI's `/system` transport attempt, but the error alone does not establish which SSH key was selected. Installing netcat alone would not create or enable a system libvirt daemon and would not make `/system` equivalent to `/session`.
 
 Do not change the dispatcher to accept `/system`, install packages, enable system services, or modify SteamOS system files as a workaround. A system-session design would be a separate project decision requiring architecture, persistence, security, and recovery review.
 
 ### GUI connection status
 
-The virt-manager GUI currently constructs a `/system` URI in the reported Add Connection workflow, and the user cannot edit that URI in the dialog. The CLI session connection is proven; the GUI session connection is not yet proven.
+The virt-manager GUI currently constructs a `/system` URI in the reported Add Connection workflow, and the user cannot edit that URI in the dialog. That creates two separate mismatches: `/system` is not the implemented session target, and the generated URI does not explicitly include the VMM `keyfile` parameter. The `nc: command not found` message does not identify which SSH key the GUI selected. If the restricted VMM key is selected for a command other than the exact allowlisted session-helper invocation, the dispatcher should reject it. The CLI session connection is proven; the GUI session connection and its selected SSH identity are not yet proven.
 
 A possible client-side way to supply an explicit URI without editing the dialog is to launch virt-manager with the tested URI:
 
@@ -201,7 +201,7 @@ This launch method is documented here as a proposed next test, not as a verified
 | `virt-ssh-helper: command not found` | Helper lookup did not reach the forced dispatcher or the selected key/connection is not the VMM one. Check the URI's `keyfile` and VMM authorized-key entry. |
 | `VMM SSH dispatcher: rejected command` | The received SSH command did not exactly match the allowlisted command. Capture `SSH_ORIGINAL_COMMAND` for diagnosis before changing the allowlist. |
 | `could not proxy traffic: internal error: EOF on stdin` from a direct SSH helper test | Expected when invoking the helper manually without a libvirt client supplying its protocol stream. Test with `virsh`, not a plain SSH command. |
-| `nc: command not found` with a `/system` URI | The GUI is attempting a different system-mode transport. This is not proof that the session helper is broken. |
+| `nc: command not found` with a `/system` URI | The GUI attempted a netcat-based system-mode command. This does not identify the selected SSH key and is not proof that the session helper is broken. |
 | `/system` fails while CLI `/session` succeeds | Expected with the current session-only architecture. Do not install netcat as a substitute for system libvirt. |
 
 Useful Mint checks:
