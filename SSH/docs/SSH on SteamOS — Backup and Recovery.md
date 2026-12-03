@@ -96,13 +96,29 @@ Verify backup provenance and integrity, confirm it belongs to this host and inte
 No complete SSH recovery drill was performed, and no backup archive was created during this documentation task. This document records a recovery approach; it does not claim a tested recovery package exists.
 
 
-## VMM integration files (if the pending change is applied)
+## VMM integration files
 
-The following user and SSH configuration files are relevant to the VMM helper lookup:
+The VMM session integration is implemented using user-owned files and the existing Flatpak. Preserve these files when backing up the Deck's SSH/VMM setup:
 
-- `/home/deck/bin/virt-ssh-helper` — user-owned wrapper that launches the Flatpak helper.
-- `/home/deck/.bashrc` — currently contains a PATH export, although non-interactive SSH command shells do not read it; a timestamped backup was reported at `/home/deck/.bashrc.backup-vmm`.
-- `/etc/ssh/sshd_config.d/00-lan-admin.conf` — planned location for the `PermitUserEnvironment PATH` policy line.
-- `/home/deck/.ssh/authorized_keys` — planned per-key `environment="PATH=..."` option on the Mint key entry.
+- `/home/deck/bin/virt-ssh-helper` — wrapper launching the Flatpak helper.
+- `/home/deck/bin/virt-ssh-dispatch` — restricted forced-command dispatcher.
+- `/home/deck/.ssh/authorized_keys` — includes the dedicated VMM public key; preserve all unrelated entries.
+- `/home/deck/.bashrc` — a PATH export from an earlier experiment remains, but the dispatcher-based VMM connection does not depend on it.
+- `/home/deck/vmm-ssh-command.log` — temporary diagnostic log created during command capture; removal has not been confirmed.
 
-Before applying the pending SSH change, create fresh timestamped backups of the exact current versions of the policy drop-in and `authorized_keys`. Do not assume an earlier backup is current. Do not copy private keys into the repository. Record the backup paths and verify the originals remain readable.
+A backup of `authorized_keys` created immediately before adding the VMM key is:
+
+```text
+/home/deck/.ssh/authorized_keys.backup-vmm-dispatch-20261203-171250
+```
+
+Mint client files:
+
+- `/home/laco/.ssh/id_ed25519_vmm_steamdeck` — private key; protect as a secret and never commit.
+- `/home/laco/.ssh/id_ed25519_vmm_steamdeck.pub` — public key.
+
+The earlier PATH-environment experiment was rolled back. Do not restore its temporary SSH policy or authorized-key backups as a shortcut; compare backup provenance and contents first. The current effective SSH policy was confirmed as `PermitUserEnvironment no`.
+
+No native system libvirt daemon or system-mode VMM configuration is included in this recovery scope. After SteamOS or Flatpak updates, verify the helper wrapper, dispatcher syntax, helper version, and end-to-end CLI connection. The VMM CLI session test succeeded on 2026-12-03; a full recovery drill has not been performed.
+
+See [Steam Deck VMM Remote Access — Linux Mint to SteamOS](./Steam%20Deck%20VMM%20Remote%20Access%20%E2%80%94%20Linux%20Mint%20to%20SteamOS.md) for the full architecture and verification steps.
