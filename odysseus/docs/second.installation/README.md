@@ -76,6 +76,7 @@ A successful build, a healthy service, or a passing individual test is not insta
 ```text
 second.installation/
 ├── README.md
+├── ODYSSEUS-PROJECT-OWNER-GOVERNANCE-AND-DEPLOYMENT-READINESS.md
 ├── 1.audit/
 │   └── archive/
 │       ├── ODYSSEUS — Phase 1.3 Reset & Security Audit.md
@@ -115,6 +116,14 @@ Audit 1 examined authentication and roles, Agent tool schemas and dispatch, shel
 It did not prove runtime isolation or authorize a deployment. Its findings must remain separate from Audit 2 runtime evidence.
 
 ---
+
+---
+
+## 3.1 Project-owner governance and deployment readiness
+
+[Odysseus — Project Owner's Governance & Deployment Readiness](./ODYSSEUS-PROJECT-OWNER-GOVERNANCE-AND-DEPLOYMENT-READINESS.md)
+
+This companion document translates the project's security objectives and Phase 1.4 findings into owner-level requirements, risk dispositions, architecture decisions, resource-governance requirements and deployment-readiness acceptance criteria. It does not duplicate the technical test ledger or authorize installation. The Phase 1.4 audit remains the authoritative source for technical evidence; the project owner retains final approval authority.
 
 ---
 
