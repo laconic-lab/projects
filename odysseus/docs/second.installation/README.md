@@ -1,9 +1,13 @@
 # Odysseus — Second Rebuild Documentation
 
-**Project:** Odysseus  
-**Documentation scope:** Second rebuild attempt  
-**Current status:** Audit and feasibility assessment — installation not authorized  
-**Repository:** [laconic-lab/projects](https://github.com/laconic-lab/projects)
+| **Document metadata** | **Value** |
+|:--|:--|
+| **Project** | Odysseus |
+| **Documentation scope** | Second rebuild attempt |
+| **Current status** | Audit and feasibility assessment — installation not authorized |
+| **Repository** | [laconic-lab/projects](https://github.com/laconic-lab/projects) |
+
+---
 
 ---
 
@@ -65,6 +69,8 @@ A successful build, a healthy service, or a passing individual test is not insta
 
 ---
 
+---
+
 ## 2. Directory structure
 
 ```text
@@ -94,6 +100,8 @@ The numbered audit directories are deliberately separate from the future install
 
 ---
 
+---
+
 ## 3. Audit 1 — Phase 1.3
 
 **Status:** Closed — source-level audit only
@@ -105,6 +113,8 @@ Primary document:
 Audit 1 examined authentication and roles, Agent tool schemas and dispatch, shell/Python, filesystem access, MCP, internal APIs, integrations, credentials, browser execution, background jobs and scheduling.
 
 It did not prove runtime isolation or authorize a deployment. Its findings must remain separate from Audit 2 runtime evidence.
+
+---
 
 ---
 
@@ -148,9 +158,13 @@ The detailed rules and templates are in §0 and §13–§18 of the canonical aud
 
 ---
 
+---
+
 ## 4.1 Source-integrity gate — SRC-01 through SRC-10
 
 The canonical audit is pinned to the user-confirmed maintained upstream: **`odysseus-dev/odysseus@1c1509094963f9eb9445928d57f2856296057cf4`** (observed `dev` head on 2026-11-08; GitHub reports the commit signature as verified). SRC-01 is resolved for Phase 1.4; the older Phase 1.3 pin remains a historical record. Read-only checks against this exact pin confirmed SRC-02–SRC-09: the active cache path differs from the Dockerfile's pre-created path; built-in MCP defaults on and can invoke `@playwright/mcp@latest`; setup failures may be swallowed; disabling built-in MCP does not remove custom MCP, shell or Cookbook routes; the entrypoint mutates identity/ownership; custom-font discovery creates a directory outside `DATA_DIR`; `DATA_DIR` and `DATABASE_URL` can diverge; and first-admin bootstrap is exposed to local-process race risk. `THREAT_MODEL.md` explicitly acknowledges no shell/filesystem sandbox. SRC-10 was revised: ChromaDB, SearXNG and ntfy are digest-pinned in the chosen Compose file, but the base image is not digest-pinned, the app image defaults to mutable `:latest`, and main Python dependencies are not hash-locked. The named-volume/non-root profile remains proposed; no build or runtime test is authorized. DR-02 continuation further requires a build-time fixed non-root UID/GID with a separately proven volume-ownership method (UID-04's tested `nomap` bind-mount sequence failed), one consistent `DATA_DIR`/`DATABASE_URL` path, and an operator-controlled first-admin bootstrap that cannot be raced by other local processes. Disabling built-in MCP is not sufficient: shell, Python, Cookbook, custom MCP and background execution must be removed or hard-disabled at both API route registration and Agent tool dispatch; application-level checks are not an OS sandbox. The deployment-specific entrypoint must fail closed without runtime user creation, ownership repair or `setup.py`; custom-font image-tree writes and implicit `npx` downloads remain disabled. These are source/design requirements only, not runtime proof. An earlier checkpoint summary referenced audit v3.10; Source follow-up confirmed relative SQLite URLs normalize against the app root and identified `AuthManager.setup()` as a candidate one-shot offline bootstrap primitive; its lock is process-local, so the HTTP setup route alone is not a cross-process race boundary. The current canonical audit is v3.10. Completed runtime-test count remains 3/5, with no archive snapshot triggered by this source review. DR-02 is now consolidated into a design-only implementation checklist in §18.2: fixed non-root identity/volume ownership, one-root storage/database consistency, fail-closed startup and offline bootstrap, Agent/API execution-surface removal, network/service policy, immutable build inputs, release acceptance and rollback. Six blockers remain; next gate is targeted read-only closure review, starting with UID/volume strategy and bootstrap details. No implementation/build/runtime authorization is granted. The first bootstrap/persistence closure review found that `AuthManager.setup()` can be called without importing the database module, but auth/session JSON writes do not explicitly enforce mode 0600, corrupt existing auth state can be treated as unconfigured, and setup locking is process-local. The separate `.app_key` and `.key` files are critical backup material; database initialization/migrations run during module import, and a sensitive DB chmod failure is warning-only upstream. See audit §18.2 for the source hashes and required safeguards. The canonical audit is now v3.10: VOL-01's read-only host preflight confirmed Podman 6.0.2, the subordinate UID/GID mapping (container UID/GID 1000 maps to host 100999), and the rootless storage/volume paths. Six existing generated-name volumes were inventoried but not touched. Named-volume ownership remains unproven; the next gate is VOL-02, a read-only review of Podman volume and user-namespace capabilities. No volume/container test or installation is authorized. VOL-02 read-only capability review found that Podman 6.0.2 supports `podman volume create --uid/--gid`, `podman unshare`, and explicit container user-namespace/UID/GID mapping options. The native named-volume ownership mechanism is promising but its rootless ID semantics and non-root writability remain unproven; VOL-03 is a read-only local-manual review. No volume/container was created. VOL-03 and corrected VOL-03-R then found that SteamOS has no local manual entries for podman-volume-create, podman-volume-mount or podman-unshare, and no matching Podman manual files in the searched manual tree. The documentation route is closed as inconclusive: the --uid/--gid namespace semantics and non-root volume writability remain unproven. The next gate is VOL-04, a proposed disposable named-volume experiment only; it requires a suitable already-cached probe image and separate explicit approval before any resource is created. No volume/container was created by VOL-03. VOL-04-PREFLIGHT inventoried cached images without pulling or modifying them: Python 3 Alpine (image ID sha256:b7d482700d83c15b2bcc100042762f32064728a74ff84abe9183d892690779a5; digest sha256:d44b1254cb92329418d164b22b20d86bbd3869d48e80e09e476531a409a728bb) and Debian 12 slim are candidates, both reported with zero containers. Python Alpine is the provisional probe-image candidate, pending read-only image-config inspection; any future experiment must use its exact local image ID and disable pulling. The storage summary also reports per-container LOCAL VOLUMES counts that do not reconcile directly with the six named volumes, so all existing resources remain protected and untouched. Next gate: VOL-04-PREFLIGHT-2, read-only inspection of the candidate image configuration. No image/container/volume/network operation was performed. Completed runtime-test count remains 3/5.
+
+---
 
 ---
 
@@ -174,6 +188,8 @@ These are scoped findings, not a final security certification. NET-06 is complet
 
 ---
 
+---
+
 ## 6. Naming and phase policy
 
 The sequence is intentionally named:
@@ -184,6 +200,8 @@ The sequence is intentionally named:
 Do not use `2.audit2`. Do not place Audit 2 inside `1.audit/phase 2`; the two audits have distinct scopes and independent conclusions.
 
 The parent name `second.installation` remains a historical grouping identifier only.
+
+---
 
 ---
 
@@ -200,6 +218,8 @@ This documentation update is a repository-only operation.
 - The canonical Markdown document consolidates recorded evidence; it does not authorize installation.
 
 **Installation requires a separate explicit decision after the audit gates are closed.**
+
+---
 
 ---
 
@@ -269,6 +289,8 @@ Stage D remains **PARTIAL overall**: `podman unshare stat/find` confirmed direct
 
 ---
 
+---
+
 ## 5. Installation — future phase only
 
 **NOT AUTHORIZED.** The installation guide is a separate planning document, not part of the active audit and not an executable installation procedure.
@@ -278,6 +300,8 @@ Stage D remains **PARTIAL overall**: `podman unshare stat/find` confirmed direct
 It records the durable /home/deck/odysseus-box/ project layout, SteamOS-update resilience requirements, security constraints inherited from Phase 1.4, recovery requirements and future approval gates. It must remain consistent with the audit and the shared Deck baseline.
 
 **Distrobox reminder:** if Distrobox is selected for a project environment, keep that project's deployment rooted under /home/deck/<project-name>/ and use a dedicated HOME beneath that root. This is not permission to expose the whole host home or to treat Distrobox as a hardened sandbox.
+
+---
 
 ---
 
@@ -295,6 +319,8 @@ This functional negative-write acceptance test advances the counter from **2/5 t
 
 ---
 
+---
+
 ## 6.8 Gate 6 follow-up — ChromaDB image security and tmpfs policy (2026-11-10)
 
 The user selected ChromaDB retention as a separate internal-only service with its own `/data` named volume and independent backup/recovery. The source/security review and historical baseline reconciliation are recorded in canonical audit **v3.42 §18.10–§18.12**. Chroma remains architecturally selected to preserve document RAG, semantic memory vectors and vector-based Agent tool retrieval, but the currently pinned `docker.io/chromadb/chroma:1.5.9@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6` is **BLOCKED — DO NOT PULL OR RUN**. Public vulnerability evidence identifies CVE-2026-85664 (unauthenticated memory exhaustion via unbounded HNSW index parameters); the pinned upstream Rust source does not establish upper-bound validation. A fixed, immutable candidate must be found and reviewed before any image pull or resource creation. Keep Chroma on a private internal network with no host-published port, never share `/app/data`, and maintain separate backup/recovery.
@@ -302,6 +328,8 @@ The user selected ChromaDB retention as a separate internal-only service with it
 **Final tmpfs design policy:** `/tmp` is explicit writable tmpfs with `rw,nosuid,nodev,noexec,mode=1777,size=256MiB`; `/var/tmp` receives no writable access and must not be silently overlaid by a writable convenience tmpfs; `/dev/shm` remains explicit bounded writable tmpfs with `rw,nosuid,nodev,noexec,size=65536000` bytes. `/tmp` is justified by PDF embedded-image processing. No direct app-source use of `/var/tmp` or `/dev/shm` was found, but third-party dependency tracing is incomplete. Gate 7 must include tmpfs consumption in the memory budget and verify actual flags/compatibility.
 
 No runtime test, image pull, build, container or host/resource change occurred. Functional runtime-test count remains **3/5** since the unchanged v3.20 archive. Gate 6 remains OPEN because the Chroma 1.5.9 pin is blocked and runtime mount compatibility remains to be validated. The user’s retain decision is settled and should not be asked again. Installation remains **NOT AUTHORIZED**.
+
+---
 
 ---
 
@@ -321,11 +349,15 @@ Gate 5's explicit UID/GID map and generic named-volume write/readback probe pass
 
 ---
 
+---
+
 ## 6.1 Gate 6 preflight update — MOUNT-02 Stage A (2026-11-09)
 
 **Stage A read-only preflight: PASS.** Confirmed rootless Podman 6.0.2, exact cached Python image ID sha256:b7d482700d83c15b2bcc100042762f32064728a74ff84abe9183d892690779a5 (linux/amd64), unused exact temporary container and volume names, and the current rootless UID/GID maps. No resources were created or modified. This is not a runtime test; the counter remains 1/5 since the v3.20 checkpoint.
 
 **Next:** Stage B command review and separate explicit approval before creating the exact new named volume and stopped probe container. Do not start the container. After creation, inspect it read-only and request separate approval before runtime execution. Full evidence is in canonical audit §18.9.
+
+---
 
 ---
 
@@ -341,6 +373,8 @@ This is resource setup, not a runtime test. Runtime-test accounting remains **1/
 
 ---
 
+---
+
 ## 6.3 Gate 6 runtime checkpoint — MOUNT-02 Stage C (2026-11-09)
 
 **MOUNT-02 Stage C: PASS** for the tested disposable Python probe. The exact container and pre-start configuration matched; runtime UID/GID were 1000:1000; the named volume was active at /app/data; marker write/readback succeeded with marker ownership UID/GID 1000:1000; and marker content plus ownership persisted across a container stop/restart.
@@ -350,6 +384,8 @@ This is resource setup, not a runtime test. Runtime-test accounting remains **1/
 The exact container, named volume and marker file remain present. No cleanup was performed. Runtime-test accounting is now **2/5 since the unchanged v3.20 archive checkpoint**; no five-test snapshot is due. Installation remains **NOT AUTHORIZED**.
 
 This proves positive mount/write/readback/restart behavior for this disposable Python probe only. It does not prove application-image compatibility, negative writes outside /app/data, an Inspector mount, backup/restore or graceful SIGTERM shutdown. Do not repeat this positive probe. Continue by resolving the remaining Gate 6 questions and their separate approval boundaries. Full command and output are in canonical audit §18.9.
+
+---
 
 ---
 
@@ -363,6 +399,8 @@ The canonical audit is now **v3.36**. Runtime-test accounting remains **2/5 sinc
 
 ---
 
+---
+
 ## 6.5 Gate 6 live mount inspection — MOUNT-02-RO-02 (2026-11-10)
 
 **MOUNT-02-RO-02: PASS** for live metadata inspection. The exact existing probe ran as UID/GID 1000:1000. /tmp, /var/tmp and /dev/shm are separate writable tmpfs mounts. /app is on the read-only fuse-overlayfs root mount and reports the read-only statvfs flag. /app/data is a separate writable ext4 named-volume mount owned by 1000:1000. No writes were attempted. The exact probe was stopped and verified exited; SIGTERM again timed out after five seconds and Podman escalated to SIGKILL.
@@ -370,6 +408,8 @@ The canonical audit is now **v3.36**. Runtime-test accounting remains **2/5 sinc
 For a negative-write test **as UID 1000**, /app remains DAC-confounded: mode 1755 does not grant that identity directory write permission. RO-03 subsequently established a separate valid candidate using UID/GID 0:0 with all inspected capability sets zero; the root-owned /app directory grants that identity owner write/execute permission. The three writable tmpfs mounts must not be mistaken for writable rootfs paths. No permissions or mounts may be changed to manufacture a candidate. Runtime acceptance-test count remains **2/5**; RO-02 and RO-03 are metadata-only inspections. Installation remains **NOT AUTHORIZED**.
 
 RO-03 then passed a bounded root-identity/capability inspection: the inspection process was UID/GID 0:0, all five inspected capability sets were zero, and /app was owned by 0:0 with mode 1755 (owner write/execute permitted). Together with RO-02's read-only root-mount evidence, this makes /app a candidate for a negative-write test as root without capabilities; no write has yet been attempted. The stop again escalated from SIGTERM to SIGKILL, and the exact probe was verified exited. Functional acceptance-test count remains **2/5**; RO-03 is metadata-only. Canonical audit v3.38 records the exact evidence and limits. Installation remains **NOT AUTHORIZED**.
+
+---
 
 ---
 
