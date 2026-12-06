@@ -76,7 +76,7 @@ A successful build, a healthy service, or a passing individual test is not insta
 ```text
 second.installation/
 ├── README.md
-├── ODYSSEUS-PROJECT-OWNER-GOVERNANCE-AND-DEPLOYMENT-READINESS.md
+├── ODYSSEUS-PRODUCT-VISION-AND-CAPABILITY-BLUEPRINT.md
 ├── 1.audit/
 │   └── archive/
 │       ├── ODYSSEUS — Phase 1.3 Reset & Security Audit.md
@@ -119,11 +119,11 @@ It did not prove runtime isolation or authorize a deployment. Its findings must 
 
 ---
 
-## 3.1 Project-owner governance and deployment readiness
+## 3.1 Product vision and capability blueprint
 
-[Odysseus — Project Owner's Governance & Deployment Readiness](./ODYSSEUS-PROJECT-OWNER-GOVERNANCE-AND-DEPLOYMENT-READINESS.md)
+[Odysseus — Product Vision & Capability Blueprint](./ODYSSEUS-PRODUCT-VISION-AND-CAPABILITY-BLUEPRINT.md)
 
-This companion document translates the project's security objectives and Phase 1.4 findings into owner-level requirements, risk dispositions, architecture decisions, resource-governance requirements and deployment-readiness acceptance criteria. It does not duplicate the technical test ledger or authorize installation. The Phase 1.4 audit remains the authoritative source for technical evidence; the project owner retains final approval authority.
+This is the product-facing companion for the second rebuild. It describes what Odysseus is intended to become: a personal AI environment bringing Agent intelligence, knowledge and memory, media understanding, connected workflows and continuity into one coherent experience. It captures the product ambition, capability landscape, design philosophy, maturity labels and outcome-oriented roadmap. It is intentionally not a corporate governance charter or an installation guide. The Phase 1.4 audit remains the authoritative source for technical evidence, blockers and deployment status; installation remains subject to its gates and separate approval.
 
 ---
 
