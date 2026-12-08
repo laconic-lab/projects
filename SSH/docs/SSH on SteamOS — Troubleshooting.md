@@ -16,6 +16,7 @@
 - [9. SteamOS Devkit distinction](#9-steamos-devkit-distinction)
 - [10. Firewall caution](#10-firewall-caution)
 - [11. Focused escalation snapshot](#11-focused-escalation-snapshot)
+- [13. Linux Mint client-side SSH agent environment](#13-linux-mint-client-side-ssh-agent-environment)
 
 ## 1. Before troubleshooting
 
@@ -177,3 +178,53 @@ timeout 20s virsh -c 'qemu+ssh://deck@192.168.1.161/session?keyfile=/home/laco/.
 ```
 
 See [Steam Deck VMM Remote Access — Linux Mint to SteamOS](./Steam%20Deck%20VMM%20Remote%20Access%20%E2%80%94%20Linux%20Mint%20to%20SteamOS.md) for implementation, GUI status, security restrictions, and recovery.
+
+## 13. Linux Mint client-side SSH agent environment
+
+This is a **Linux Mint client desktop-session issue**, not a SteamOS SSH daemon failure. It was reproduced on the Linux Mint 22.3 Cinnamon client on 2026-12-08.
+
+### Observed symptom and reproduction
+
+The normal SSH administration key and Steam Deck SSH service were working. After a Cinnamon logout followed by logging back into the same user session, a newly opened GNOME Terminal could have an empty `SSH_AUTH_SOCK`. In that state, SSH could not automatically use the running GNOME Keyring SSH agent and could prompt for the key passphrase again.
+
+The behaviour observed during this investigation:
+
+- Immediately after a full reboot, GNOME Terminal reported `SSH_AUTH_SOCK=/run/user/1000/keyring/ssh` and `ssh deck@deck` connected without a passphrase prompt.
+- After logging out of Cinnamon and logging back in, GNOME Terminal reported an empty `SSH_AUTH_SOCK`.
+- In the same investigation, Tilix reported `SSH_AUTH_SOCK=/run/user/1000/keyring/ssh` and could connect without a passphrase prompt. Terminal launch path and inherited environment should be considered when comparing terminal applications.
+- The GNOME Keyring agent process and socket were present, and explicitly pointing `ssh-add` at the keyring socket listed the loaded keys. This supports an environment-propagation diagnosis; it does not establish the underlying Cinnamon/session lifecycle cause.
+- A reboot restored the expected variable in the tested session.
+
+### Read-only diagnosis
+
+Run these commands in the affected Mint terminal:
+
+```bash
+printf 'SSH_AUTH_SOCK=%s\\n' "${SSH_AUTH_SOCK-<unset>}"
+ssh-add -l
+systemctl --user show-environment | grep '^SSH_AUTH_SOCK='
+ps -ef | grep -E '[s]sh-agent|[g]nome-keyring-daemon'
+ls -la /run/user/$(id -u)/keyring/
+```
+
+Compare the results in a newly opened GNOME Terminal and another terminal application, and record how each terminal was launched. A terminal started from an existing shell may inherit that shell's environment; it is not an independent comparison with an application launched from the desktop menu.
+
+If `SSH_AUTH_SOCK` is empty but the user manager still reports the keyring socket, the discrepancy is in the environment delivered to the application/session, not proof that the SSH key or remote sshd is broken. Check the keyring socket and agent state before drawing further conclusions.
+
+### Upstream reports
+
+The observed sequence closely matches these Linux Mint reports:
+
+- [Linux Mint Cinnamon issue #12604 — ssh_agent problem on 2nd sessions](https://github.com/linuxmint/cinnamon/issues/12604). A report/comment describes the agent socket remaining available while Cinnamon-launched applications lose `SSH_AUTH_SOCK` after a subsequent login. A comment dated 2026-04-17 reports a similar environment on Linux Mint 22.3 / Cinnamon 6.6.7.
+- [Linux Mint issue #705](https://github.com/linuxmint/linuxmint/issues/705) documents an earlier logout/login SSH-agent environment problem.
+
+These reports are strong corroborating evidence, not proof that every detail or root cause is identical on every Mint installation. Check the upstream issue for current status and any maintainer-confirmed fix.
+
+### Remediation policy
+
+Do not immediately add an `SSH_AUTH_SOCK` export to `~/.bashrc` or `~/.profile`, start additional `ssh-agent` processes, disable GNOME Keyring, or change session configuration. Those are potential workarounds, not an established root-cause fix, and may mask the session problem or introduce competing agents.
+
+First establish the baseline, reproduce the logout/login regression, compare the user-manager and application environments, and inspect existing agent/socket state. Preserve the working configuration. Apply a workaround only after its scope and consequences are understood and the user explicitly approves it.
+
+This client-side issue has not been demonstrated to be caused by the dedicated VMM key, libvirt URI, forced-command dispatcher, or SteamOS SSH configuration. See [Steam Deck VMM Remote Access — Linux Mint to SteamOS](./Steam%20Deck%20VMM%20Remote%20Access%20%E2%80%94%20Linux%20Mint%20to%20SteamOS.md) for the separate VMM identity and transport design.
+
