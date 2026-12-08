@@ -22,6 +22,8 @@ It is an extension of the existing [Steam Deck SSH LAN administration project](.
 
 The management connection and graphical console were verified on 2026-12-03. The remote VM inventory included the running `archlinux` guest, and virt-manager successfully opened its SPICE console.
 
+**Client-side SSH-agent caveat:** A separate Linux Mint 22.3 Cinnamon logout/login issue was reproduced on 2026-12-08: after logging out and back in, GNOME Terminal could lose `SSH_AUTH_SOCK` even while the GNOME Keyring agent/socket remained available. A reboot restored it in the tested case. This is documented in [SSH on SteamOS — Troubleshooting, section 13](./SSH%20on%20SteamOS%20%E2%80%94%20Troubleshooting.md#13-linux-mint-client-side-ssh-agent-environment). No causal link to the VMM integration has been established; do not modify the VMM identity or Steam Deck configuration to address it.
+
 ## 2. Architecture
 
 ```text
@@ -388,4 +390,5 @@ After a SteamOS or Flatpak update, verify the wrapper still launches, check the 
 - **2026-12-03:** Updated the forced dispatcher to preserve the exact libvirt-helper route and route other requests through strict Python validation; no submitted shell command is executed.
 - **2026-12-03:** Added Mint SSH alias `steamdeck-vmm` with `IdentityFile` and `IdentitiesOnly yes` for deterministic console identity selection.
 - **2026-12-03:** Verified Python access to the loopback SPICE listener, successful remote `virsh` inventory, and successful virt-manager Arch graphical console.
+- **2026-12-08:** Documented the separate Mint Cinnamon/GNOME Keyring SSH-agent environment regression and linked the troubleshooting guidance; no VMM or SteamOS configuration changes were made.
 - **Not implemented:** remote `/system` libvirt access; the integration intentionally uses the user session.
