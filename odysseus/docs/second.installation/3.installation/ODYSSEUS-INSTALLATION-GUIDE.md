@@ -192,22 +192,90 @@ Before installation can be considered, all of the following must be true:
 
 The audit's conditional transition to INSTALLATION: AUTHORIZED is controlled only by the audit's own §18.6. This guide cannot independently change that status. Even after that status transition, actual installation requires separate explicit approval of the exact plan.
 
-## 8. Future installation workflow — headings reserved, not yet executable
+## 8. Pre-flight phase and future installation workflow
 
-The following sequence is a planning framework. Exact commands must be added only after the audit closes and the selected architecture, image, paths, mappings and network are verified.
+The pre-flight phase is the first controlled activity in the installation workstream. It is **read-only and evidence-gathering only**. It does not bypass Phase 1.4, authorize installation, or permit preparation that creates deployment resources.
 
-1. **Preflight:** inspect SteamOS/Podman versions, free space, existing resource names, current source pin and host dependencies. Read-only only.
-2. **Backup:** verify the current project root and backup destination; preserve any pre-existing state.
-3. **Source acquisition:** obtain the exact approved source commit and verify its identity/integrity.
-4. **Build:** build from pinned inputs in a staging location; no mutable latest dependency.
-5. **Deployment definition:** write reviewed configuration under /home/deck/odysseus-box/config/.
-6. **Persistent storage:** create only the approved state paths/volumes and verify ownership/modes.
-7. **Runtime creation:** create the restricted container with the approved identity, mounts, capabilities, namespaces, read-only root and network.
-8. **First-admin bootstrap:** perform an operator-controlled, loopback-only bootstrap; close setup route and verify authentication.
-9. **Acceptance:** verify effective identity, mounts, network, API policy, Agent tool policy, persistence, lifecycle and logs.
-10. **Backup/restore test:** create and validate a backup; test restore to a separate location.
-11. **Handover:** record exact versions/digests, commands, paths, service endpoints, start/stop procedure and recovery procedure.
-12. **Authorization:** only proceed with the separate user approval for the reviewed plan.
+### 8.1 Pre-flight boundary
+
+Permitted within this phase:
+
+- Read existing host/runtime metadata and current project documentation.
+- Inspect existing Odysseus-named containers, images, volumes and networks without changing them.
+- Inspect free space and filesystem metadata without creating directories or test files.
+- Reconcile the candidate source revision and deployment dependencies from public repository metadata.
+- Record findings, unknowns, conflicts and blockers in this guide and the canonical audit where they are audit evidence.
+
+Not permitted:
+
+- Pulling or building images; cloning or downloading source onto the Deck.
+- Creating, starting, stopping, restarting, renaming or deleting containers, volumes or networks.
+- Creating project directories, files, configuration, backups, logs or temporary test artifacts.
+- Installing/updating packages, changing Podman configuration, UID/GID maps, mounts, cgroups, firewall or network settings.
+- Starting services, publishing ports, changing lifecycle/autostart or touching protected projects.
+- Reading or displaying secrets, tokens, private keys, app keys, environment secrets or credential contents.
+
+A command is not pre-flight merely because it is described as a check. It must be demonstrably read-only and scoped to the question being answered. If a command may create state, trigger a pull/build, alter a resource, or expose secret material, omit it and stop for review.
+
+### 8.2 Pre-flight work packages and status
+
+| ID | Work package | Evidence required | Current status |
+|---|---|---|---|
+| PF-00 | Documentation and authority reconciliation | Current guide, Phase 1.4 audit, parent README and shared baseline agree on scope and authorization | **PASS — documentation read and reconciled 2026-12-12** |
+| PF-01 | SteamOS host identity | Current SteamOS release/build, kernel, architecture and host identity; compare with recorded baseline | **PENDING — fresh host evidence required** |
+| PF-02 | Rootless Podman/runtime | Podman version, rootless state, OCI runtime, network backend and relevant storage driver; no configuration changes | **PENDING — fresh host evidence required** |
+| PF-03 | Storage capacity | Free bytes/inodes for the intended project filesystem and relevant Podman storage filesystem; mount/filesystem identity | **PENDING — fresh host evidence required** |
+| PF-04 | Existing Odysseus resources | Exact-name inventory of Odysseus containers, images, volumes and networks; no mutation or cleanup | **PENDING — fresh host evidence required** |
+| PF-05 | Project-root state | Whether /home/deck/odysseus-box exists; if present, inspect only its metadata and contents needed to identify pre-existing state; do not create or alter it | **PENDING — fresh host evidence required** |
+| PF-06 | Source and build inputs | Revalidate approved repository, exact commit, Dockerfile/build context, base-image digests, dependency locks and architecture compatibility | **PENDING — source review required** |
+| PF-07 | Service/image dependencies | Resolve the ChromaDB image blocker and verify every required image against current security/advisory evidence before any pull | **BLOCKED — current 1.5.9 pin must not be pulled or run** |
+| PF-08 | Initial feature profile | User-reviewed enable/defer/disable decisions; shared admission and worker-lifecycle requirements for every enabled producer | **PROPOSED — not yet user-approved** |
+| PF-09 | Audit and authorization | Phase 1.4 all-gates-green transition plus separate approval of the exact installation plan | **BLOCKED — Phase 1.4 remains open** |
+
+PF-00 is a documentation reconciliation only. It is not host evidence and does not count as a runtime test. No PF-01 through PF-09 host-side activity has been represented as executed by this document.
+
+### 8.3 Read-only host inspection plan
+
+When the user chooses to run the pre-flight inspection on the Steam Deck, use a small, reviewed command set. The command set must be checked against the current shared baseline and the live shell environment immediately before execution. It must:
+
+- Report host release, kernel and architecture.
+- Report Podman and OCI runtime identity without changing configuration.
+- Report free bytes, free inodes and filesystem/mount identity for the intended project and container-storage locations.
+- List only Odysseus-matching resource names and non-secret metadata. Do not inventory, inspect or interact with unrelated protected projects.
+- Check whether the proposed project root already exists; never create it during pre-flight.
+- Avoid full environment dumps, container inspection fields that may expose secrets, credential files, shell history and private key material.
+- Avoid `sudo`, `podman pull`, `podman build`, `podman create`, `podman run`, `podman start`, `podman stop`, `podman rm`, `podman volume create`, `podman network create`, package managers and filesystem writes.
+
+Capture the exact command and output in a dated report only after the report destination and write operation have been separately reviewed. Until then, present the output in the conversation with secrets and unrelated project details redacted. Do not infer a PASS from an exit code alone; assess each field against a stated acceptance criterion.
+
+### 8.4 Pre-flight acceptance and stop conditions
+
+Pre-flight may be marked **COMPLETE** only when PF-01 through PF-06 have current, attributable evidence, PF-07 has a reviewed non-blocked dependency decision (or the selected profile formally excludes that dependency), and PF-08 has explicit user-approved dispositions. Completion means the environment and plan are sufficiently characterized for the next planning/review step; it does **not** mean installation is authorized.
+
+Stop and report without attempting repair if:
+
+- The host/runtime differs materially from the audited environment.
+- Existing Odysseus resources are found whose ownership or purpose is uncertain.
+- A proposed project path already contains data or configuration not accounted for.
+- Free storage or inode capacity cannot be established.
+- The selected source, base image or dependency is mutable, unavailable, vulnerable or incompatible.
+- A command would require a write, pull, build, install, service change or broader inspection.
+- Any result conflicts with the canonical Phase 1.4 audit.
+
+### 8.5 Subsequent installation workflow — reserved, not executable
+
+Only after pre-flight and all authorization gates are complete may a separately approved installation plan define:
+
+1. Backup and preservation of any pre-existing state.
+2. Source acquisition at the approved exact commit.
+3. Build from pinned inputs in a staging location.
+4. Reviewed deployment definition under /home/deck/odysseus-box/config/.
+5. Creation of only the approved persistent storage paths/volumes.
+6. Restricted runtime creation with approved identity, mounts, capabilities, namespaces, read-only root and network.
+7. Operator-controlled, loopback-only first-admin bootstrap.
+8. Acceptance tests for identity, mounts, network, API policy, Agent tool policy, persistence, lifecycle and logs.
+9. Backup/restore test to a separate location.
+10. Handover of exact versions/digests, commands, paths, endpoints, lifecycle and recovery procedures.
 
 **Do not execute this sequence from this planning document.** No command-level installation procedure has been validated or authorized.
 
