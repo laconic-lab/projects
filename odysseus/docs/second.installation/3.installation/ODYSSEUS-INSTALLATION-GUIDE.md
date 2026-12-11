@@ -51,6 +51,52 @@ If this guide conflicts with current audit evidence or the shared baseline, stop
 
 These are planning constraints, not a claim that the deployment exists.
 
+
+### 3.1 Intended deployment architecture — direct rootless Podman, not Distrobox
+
+**Architecture clarification:** the current target under evaluation is a directly managed, rootless Podman deployment on the SteamOS host. It is **not** a Distrobox containing Odysseus, and it is not “Distrobox + nested Podman”. Distrobox is not required in the application runtime path.
+
+The audit did not return to the original architecture unchanged. The broad execution model remains container-based, but the security design has been substantially constrained and is still being validated. The target below is an architectural intent, not an approved or proven deployment.
+
+```mermaid
+flowchart TB
+    H["Steam Deck OLED · SteamOS host"]
+    P["Rootless Podman · deck user"]
+    SRC["Pinned Odysseus source/build inputs"]
+    APP["Odysseus application container\nfixed non-root identity\nread-only root filesystem (subject to compatibility)"]
+    DATA[("Podman named volume\n/app/data\napplication state")]
+    NET["Restricted Podman network\nfinal topology / egress policy pending"]
+    CH["ChromaDB service container\nseparate internal-only service"]
+    CHDATA[("Separate ChromaDB named volume\n/data")]
+    UI["Local client / browser"]
+    LOOP["Loopback-only published application endpoint\nexact port and exposure pending"]
+
+    H --> P
+    SRC -. "reviewed build input" .-> P
+    P --> APP
+    APP <--> DATA
+    APP -. "only if approved and image unblocked" .-> NET
+    NET -. "internal service traffic only" .-> CH
+    CH <--> CHDATA
+    UI --> LOOP --> APP
+
+    classDef pending stroke-dasharray: 5 5
+    class NET,CH,CHDATA,LOOP pending
+```
+
+**How to read this design**
+
+1. **Host layer:** SteamOS remains the host. Podman is invoked directly in rootless mode as the `deck` user. No Distrobox is required to launch or contain the application.
+2. **Build layer:** the Odysseus image is to be built from a reviewed, exact upstream commit and pinned build inputs. Build method, base-image digests and dependency reproducibility remain subject to PF-06 and the audit. No build or pull is currently authorized.
+3. **Application layer:** one dedicated Odysseus container, with a fixed non-root application identity and the narrowest viable capabilities, namespaces, mounts and filesystem permissions. The final identity and volume ownership contract remain unresolved.
+4. **Persistence layer:** a dedicated Podman named volume is the current candidate for the application's single persistent `/app/data` mount. It is not a bind mount of the host home or project directory. MOUNT-02 tested a disposable probe volume; it did **not** validate the real application image or its final identity.
+5. **Optional service layer:** ChromaDB is a separate service, not part of the Odysseus application container. If included, it must be reachable only over an approved internal network and use its own named volume. The currently pinned ChromaDB 1.5.9 image remains **BLOCKED — DO NOT PULL OR RUN**; therefore this service is not presently deployable.
+6. **Access layer:** the intended default is local access through a loopback-only host-published endpoint, not LAN/public exposure. Exact port mapping and network interaction must be finalized and tested; the diagram is not a port or firewall specification.
+7. **Host project directory:** `/home/deck/odysseus-box/` is for durable deployment definitions, reviewed scripts, source/build records, backups and recovery material. It is not to be mounted wholesale into the application container. The proposed path was absent at the last pre-flight inspection and has not been created.
+8. **Distrobox:** not in the runtime path. A separate Distrobox may be considered later for developer tooling, but it would not provide the Odysseus application security boundary and is not required by this design.
+
+**What is deliberately not shown as settled:** final UID/GID mapping and volume ownership; exact app and service image digests; final network topology and egress; application port; ChromaDB replacement image; enabled feature profile; resource/exhaustion limits; and backup/restore acceptance. These remain audit/design dependencies. This schema must not be used as an installation recipe or interpreted as authorization.
+
 ## 4. Durable host layout and SteamOS-update resilience
 
 ### 4.1 Required project root
@@ -86,7 +132,9 @@ SteamOS updates may replace or reset host-managed system files and packages. The
 
 The exact repair commands, binary provenance and post-update acceptance tests remain PENDING until the audit closes and the deployment method is selected.
 
-## 5. Distrobox deployment convention — mandatory reminder
+## 5. Distrobox deployment convention — separate from the application runtime
+
+**Architecture decision for the current plan:** Distrobox is not the Odysseus application runtime. The application target is direct rootless Podman as described in §3.1. This section records the repository convention only in case a separate Distrobox is later chosen for development or maintenance.
 
 **Project convention:** if Distrobox is used for Odysseus or another project in this repository, keep that project's deployment rooted under /home/deck/<project-name>/. For this project the name is odysseus-box.
 
