@@ -346,6 +346,8 @@ No runtime test, image pull, build, container or host/resource change occurred. 
 
 ## 6. Historical Gate 6 handoff snapshot — 2026-11-10 (superseded)
 
+> Historical checkpoint only. Its v3.42 status and next-step wording are superseded by the canonical Phase 1.4 audit v3.49 (2026-12-06) and the current planning handoff above. Use the canonical audit for present gate status.
+
 The canonical Phase 1.4 audit is **v3.42**. Installation remains **NOT AUTHORIZED**. The latest unchanged archive snapshot is v3.20; functional runtime-test accounting is **3/5** since that checkpoint. RO-01, RO-02 and RO-03 are read-only inspections and do not increment that counter; RO-04 is the completed functional negative-write test.
 
 Gate 5's explicit UID/GID map and generic named-volume write/readback probe passed for the tested configuration. The ordinary host ownership listing remained PARTIAL because it was denied; the rootless Podman namespace view confirmed ownership and modes. Exact cleanup passed. UID-04 remains a scoped FAIL for its distinct `nomap` bind-mount ownership sequence.
