@@ -105,7 +105,7 @@ The future deployment must keep its durable project definition and recovery mate
 
 Proposed layout (not a final mount allowlist):
 
-- home/ — dedicated container/Distrobox HOME, if required
+- home/ — optional dedicated HOME for a separately selected tool; not an Odysseus application bind mount and not a Distrobox requirement
 - config/ — reviewed deployment settings; no secrets in Git
 - scripts/ — reviewed start/stop/repair/backup helpers
 - source/ — pinned source and build inputs, if retained on host
