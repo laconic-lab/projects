@@ -224,9 +224,9 @@ A command is not pre-flight merely because it is described as a check. It must b
 | PF-00 | Documentation and authority reconciliation | Current guide, Phase 1.4 audit, parent README and shared baseline agree on scope and authorization | **PASS — documentation read and reconciled 2026-12-12** |
 | PF-01 | SteamOS host identity | Current SteamOS release/build, kernel, architecture and host identity; compare with recorded baseline | **EVIDENCE CAPTURED — baseline drift identified; reconciliation required** |
 | PF-02 | Rootless Podman/runtime | Podman version, rootless state, OCI runtime, network backend and relevant storage driver; no configuration changes | **EVIDENCE CAPTURED — metadata captured; deployment compatibility not yet accepted** |
-| PF-03 | Storage capacity | Free bytes/inodes for the intended project filesystem and relevant Podman storage filesystem; mount/filesystem identity | **PENDING — fresh host evidence required** |
-| PF-04 | Existing Odysseus resources | Exact-name inventory of Odysseus containers, images, volumes and networks; no mutation or cleanup | **PARTIAL — container names/statuses reported; images, volumes and networks not yet inventoried** |
-| PF-05 | Project-root state | Whether /home/deck/odysseus-box exists; if present, inspect only its metadata and contents needed to identify pre-existing state; do not create or alter it | **PENDING — fresh host evidence required** |
+| PF-03 | Storage capacity | Free bytes/inodes for the intended project filesystem and relevant Podman storage filesystem; mount/filesystem identity | **EVIDENCE CAPTURED — 393 GiB free; 14,654,308 inodes free; shared ext4 filesystem** |
+| PF-04 | Existing Odysseus resources | Exact-name inventory of Odysseus containers, images, volumes and networks; no mutation or cleanup | **PARTIAL — probe container and volume identified; image identity/relationship unresolved; no matching network names** |
+| PF-05 | Project-root state | Whether /home/deck/odysseus-box exists; if present, inspect only its metadata and contents needed to identify pre-existing state; do not create or alter it | **EVIDENCE CAPTURED — proposed path absent; no directory created** |
 | PF-06 | Source and build inputs | Revalidate approved repository, exact commit, Dockerfile/build context, base-image digests, dependency locks and architecture compatibility | **PENDING — source review required** |
 | PF-07 | Service/image dependencies | Resolve the ChromaDB image blocker and verify every required image against current security/advisory evidence before any pull | **BLOCKED — current 1.5.9 pin must not be pulled or run** |
 | PF-08 | Initial feature profile | User-reviewed enable/defer/disable decisions; shared admission and worker-lifecycle requirements for every enabled producer | **PROPOSED — not yet user-approved** |
@@ -252,6 +252,18 @@ The supplied checkbox inventory reports the protected Pi-hole container running,
 **Baseline drift:** prior recorded host notes identify SteamOS 3.9.5 and kernel `7.2.7-valve2-2-neptune-72-g31504582a073`; current evidence is SteamOS 3.9.8 and kernel `7.2.15-valve1-nofrl-1-neptune-72-g904927b2f2ed`. Treat the supplied current output as the current observation, but reconcile this environment change against the canonical audit and rerun any host-sensitive acceptance tests before relying on earlier results.
 
 This capture supports PF-01/PF-02 evidence collection, not deployment approval. The checkbox output is partial PF-04 evidence only: image, volume and network inventories remain outstanding. PF-03 and PF-05 remain untested. The `odysseus-mount02-probe-20261109` container is a known historical test artifact; do not remove or start it during pre-flight.
+
+### 8.2.2 Storage, existing resources and project-root evidence — 2026-12-12
+
+The user supplied a read-only terminal capture for PF-03 through PF-05:
+
+**PF-03 — storage capacity:** `/home` and the Podman graph root both resolve to `/dev/nvme0n1p8`, ext4, mounted at `/home` with `rw,relatime`. The filesystem reports 939 GiB total, 546 GiB used and 393 GiB available (59% used). It reports 15,454,208 inodes total, 799,900 used and 14,654,308 free (6% used). Both inspected paths share this same filesystem; the duplicate `df` rows are expected. This establishes current capacity metadata only, not a workload-derived deployment capacity or acceptance limit.
+
+**PF-04 — existing resources:** the exact-name inventory found the stopped historical container `odysseus-mount02-probe-20261109` (Exited 137, reported as four weeks old), referencing image digest `sha256:b7d482700d83c15b2bcc100042762f32064728a74ff84abe9183d892690779a5`. One matching volume exists: `odysseus-mount02-data-20261109`. No matching image repository/tag names and no matching network names were returned. The image-name filter does not establish that the referenced image is absent: the container's image may be untagged or have a non-Odysseus name. The container-to-image and container-to-volume relationships, plus the volume's metadata, remain to be confirmed through narrowly scoped read-only inspection. Preserve the container, image and volume; do not start, remove, prune or alter them.
+
+**PF-05 — project root:** the proposed `/home/deck/odysseus-box` path does not exist. No directory was created. This is an observed absence at the proposed path, not permission to create it; confirm the intended durable path before any later installation planning relies on it.
+
+These results complete PF-03 evidence capture and establish the PF-05 path observation. PF-04 remains partial until the existing probe resource relationships and image identity are understood. None of these observations authorizes resource creation, image pulls, builds or installation.
 ### 8.3 Read-only host inspection plan
 
 When the user chooses to run the pre-flight inspection on the Steam Deck, use a small, reviewed command set. The command set must be checked against the current shared baseline and the live shell environment immediately before execution. It must:
@@ -358,6 +370,7 @@ Do not fill these fields from assumptions or historical observations. Use the ac
 | Date | Change |
 |---|---|
 | 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized. |
+| 2026-12-12 | Recorded PF-03 filesystem/inode capacity, PF-04 historical probe container and volume inventory with unresolved image/resource relationships, and PF-05 absence of the proposed project root. PF-04 remains partial; no host resources were changed and installation remains unauthorized. |
 
 
 ## 6.6 Initial deployment feature profile and admission matrix — PROPOSED
