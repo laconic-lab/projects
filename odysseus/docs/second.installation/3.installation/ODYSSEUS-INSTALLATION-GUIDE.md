@@ -222,10 +222,10 @@ A command is not pre-flight merely because it is described as a check. It must b
 | ID | Work package | Evidence required | Current status |
 |---|---|---|---|
 | PF-00 | Documentation and authority reconciliation | Current guide, Phase 1.4 audit, parent README and shared baseline agree on scope and authorization | **PASS — documentation read and reconciled 2026-12-12** |
-| PF-01 | SteamOS host identity | Current SteamOS release/build, kernel, architecture and host identity; compare with recorded baseline | **PENDING — fresh host evidence required** |
-| PF-02 | Rootless Podman/runtime | Podman version, rootless state, OCI runtime, network backend and relevant storage driver; no configuration changes | **PENDING — fresh host evidence required** |
+| PF-01 | SteamOS host identity | Current SteamOS release/build, kernel, architecture and host identity; compare with recorded baseline | **EVIDENCE CAPTURED — baseline drift identified; reconciliation required** |
+| PF-02 | Rootless Podman/runtime | Podman version, rootless state, OCI runtime, network backend and relevant storage driver; no configuration changes | **EVIDENCE CAPTURED — metadata captured; deployment compatibility not yet accepted** |
 | PF-03 | Storage capacity | Free bytes/inodes for the intended project filesystem and relevant Podman storage filesystem; mount/filesystem identity | **PENDING — fresh host evidence required** |
-| PF-04 | Existing Odysseus resources | Exact-name inventory of Odysseus containers, images, volumes and networks; no mutation or cleanup | **PENDING — fresh host evidence required** |
+| PF-04 | Existing Odysseus resources | Exact-name inventory of Odysseus containers, images, volumes and networks; no mutation or cleanup | **PARTIAL — container names/statuses reported; images, volumes and networks not yet inventoried** |
 | PF-05 | Project-root state | Whether /home/deck/odysseus-box exists; if present, inspect only its metadata and contents needed to identify pre-existing state; do not create or alter it | **PENDING — fresh host evidence required** |
 | PF-06 | Source and build inputs | Revalidate approved repository, exact commit, Dockerfile/build context, base-image digests, dependency locks and architecture compatibility | **PENDING — source review required** |
 | PF-07 | Service/image dependencies | Resolve the ChromaDB image blocker and verify every required image against current security/advisory evidence before any pull | **BLOCKED — current 1.5.9 pin must not be pulled or run** |
@@ -234,6 +234,24 @@ A command is not pre-flight merely because it is described as a check. It must b
 
 PF-00 is a documentation reconciliation only. It is not host evidence and does not count as a runtime test. No PF-01 through PF-09 host-side activity has been represented as executed by this document.
 
+### 8.2.1 Initial host/runtime evidence — 2026-12-12
+
+The user supplied a read-only terminal capture from the Steam Deck host:
+
+- SteamOS 3.9.8, build `20261208.2`, stable branch.
+- Kernel `7.2.15-valve1-nofrl-1-neptune-72-g904927b2f2ed`, x86_64.
+- Podman 6.0.2; rootless mode true; service local; remote socket at the user's runtime socket.
+- OCI runtime crun 1.28; cgroup v2 managed by systemd.
+- Network backend Netavark 2.0.0; rootless network command pasta.
+- Storage driver overlay; graph root `/home/deck/.local/share/containers/storage`; backing filesystem reported as extfs.
+- Podman reports six containers (one running, five stopped) and seven images. Graph-root allocated/used counters are not a substitute for current free-byte and free-inode measurements.
+- Podman security metadata reports seccomp enabled, AppArmor disabled and SELinux disabled. This is recorded as environment metadata only, not a deployment security acceptance result.
+
+The supplied checkbox inventory reports the protected Pi-hole container running, with Pi-hole Distrobox exited; LocalAI, Shyrka and Stable-box containers exited; an existing stopped `odysseus-mount02-probe-20261109`; and a stopped `windows-pro-box`. The output labels the Odysseus deployment state "unknown". No resource was changed.
+
+**Baseline drift:** prior recorded host notes identify SteamOS 3.9.5 and kernel `7.2.7-valve2-2-neptune-72-g31504582a073`; current evidence is SteamOS 3.9.8 and kernel `7.2.15-valve1-nofrl-1-neptune-72-g904927b2f2ed`. Treat the supplied current output as the current observation, but reconcile this environment change against the canonical audit and rerun any host-sensitive acceptance tests before relying on earlier results.
+
+This capture supports PF-01/PF-02 evidence collection, not deployment approval. The checkbox output is partial PF-04 evidence only: image, volume and network inventories remain outstanding. PF-03 and PF-05 remain untested. The `odysseus-mount02-probe-20261109` container is a known historical test artifact; do not remove or start it during pre-flight.
 ### 8.3 Read-only host inspection plan
 
 When the user chooses to run the pre-flight inspection on the Steam Deck, use a small, reviewed command set. The command set must be checked against the current shared baseline and the live shell environment immediately before execution. It must:
