@@ -151,7 +151,7 @@ The tmpfs design policy remains: writable bounded `/tmp`, non-writable `/var/tmp
 
 **Dispatch/worker trace update:** within one Agent stream, tool blocks are awaited sequentially. Detached runs are keyed by session, so same-session replacement is not a process-wide concurrency limit and independent sessions can still run concurrently. Blocking media work is dispatched through `asyncio.to_thread`; cancelling its awaiting coroutine does not stop the underlying worker. The video temporary-directory path can begin cleanup while an ffmpeg worker is still running. The upload setting named `max_concurrent_uploads=3` is actually a per-IP recent-event threshold over 10 seconds, with a separate 60-events-per-minute cap; it is not an in-flight or global media-work limit.
 
-**Next:** define the exact initial feature allowlist and a feature-by-feature admission matrix. The shared reservation/lifecycle design must cover every enabled producer, distinguish ephemeral storage from RAM, persistent cache/staging and operational logs, retain reservations until workers and cleanup finish, and fail closed without automatic retries on exhaustion. Do not select numeric concurrency, queue, byte or memory limits until the exact image/runtime and representative workloads can be measured. Continue read-only checks for a fixed stable Chroma release. Gate 7 must not begin until Gate 6 formally closes. See canonical audit v3.49 §§12 and 18.11–18.17. The Chroma retention decision is settled; do not ask it again.
+**Current planning handoff:** the separate [Installation Guide](./3.installation/ODYSSEUS-INSTALLATION-GUIDE.md) has been reconciled with audit v3.49 and now contains a **proposed, unapproved initial feature/admission matrix** plus the cross-path resource-lifecycle contract. This is planning work only; it does not close Phase 1.4 or authorize installation. The next design task is to review the proposed feature dispositions with the user, then complete the enforceable reservation/lifecycle design for the selected profile. Do not select numeric concurrency, queue, byte or memory limits until the exact image/runtime and representative workloads can be measured. Chroma's retention decision is settled; the 1.5.9 image remains blocked. Gate 7 must not begin until Gate 6 formally closes. See audit v3.49 §§12 and 18.11–18.17 and installation guide §§6.5–6.7.
 
 ### Mandatory continuity protocol
 
@@ -344,7 +344,7 @@ No runtime test, image pull, build, container or host/resource change occurred. 
 
 ---
 
-## 6. Current Gate 6 handoff — 2026-11-10
+## 6. Historical Gate 6 handoff snapshot — 2026-11-10 (superseded)
 
 The canonical Phase 1.4 audit is **v3.42**. Installation remains **NOT AUTHORIZED**. The latest unchanged archive snapshot is v3.20; functional runtime-test accounting is **3/5** since that checkpoint. RO-01, RO-02 and RO-03 are read-only inspections and do not increment that counter; RO-04 is the completed functional negative-write test.
 
