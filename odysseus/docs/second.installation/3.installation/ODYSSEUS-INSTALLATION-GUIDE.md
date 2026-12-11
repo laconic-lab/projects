@@ -4,7 +4,7 @@
 > **Status:** PLANNING — NOT AUTHORIZED / NOT EXECUTABLE  
 > **Applies to:** Odysseus second rebuild  
 > **Canonical path:** odysseus/docs/second.installation/3.installation/ODYSSEUS-INSTALLATION-GUIDE.md  
-> **Last reviewed:** 2026-11-10
+> **Last reviewed:** 2026-12-12
 
 ## 1. Purpose and phase separation
 
@@ -46,6 +46,8 @@ If this guide conflicts with current audit evidence or the shared baseline, stop
 | Build | Not authorized or performed |
 | Agent execution | Disabled by default in the proposed initial profile |
 | Lifecycle | Manual start/stop by default; no boot autostart or automatic restart without separate approval |
+| Current Phase 1.4 state | ACTIVE — Gate 6 OPEN; Gate 7 and later gates blocked/not tested; installation NOT AUTHORIZED |
+| ChromaDB | Retention selected as a separate internal-only service with independent /data volume and recovery; current 1.5.9 image BLOCKED — DO NOT PULL OR RUN |
 
 These are planning constraints, not a claim that the deployment exists.
 
@@ -148,21 +150,27 @@ The proposed initial profile is default-deny for powerful Agent capabilities:
 - Manual lifecycle is the default. No boot autostart, scheduled job or automatic restart without separate approval.
 - Document startup order, shutdown behavior, health checks and recovery.
 
-## 6.5 Provisional mount scope from Gate 6 source review
+## 6.5 Gate 6 mount scope — current evidence and limits
 
-The pinned-source review recorded in the Phase 1.4 audit (§18.8) identifies **one provisional application-container persistent mount**: a dedicated rootless Podman named volume at `/app/data`, read/write. This is a design candidate only; it has not yet passed the Gate 6 runtime probe and is not authorized for creation.
+The pinned-source review identifies **one provisional application-container persistent mount**: a dedicated rootless Podman named volume at /app/data, read/write. The disposable MOUNT-02 probe subsequently passed positive mount activation, write/readback and restart-persistence checks. RO-01 through RO-04 also passed their scoped inspections, including a negative write returning EROFS under the tested root identity with all inspected capability sets zero.
 
-The following upstream convenience mounts are not adopted for the initial restricted profile:
+These results validate the disposable probe configuration only. They do not prove compatibility or ownership behavior for the actual Odysseus application image and its final application identity, nor do they complete the broader Gate 6 contract.
 
-- `/app/logs` — the reviewed primary application logger writes beneath `DATA_DIR/logs`.
-- `/app/.ssh` — enables Cookbook remote SSH identity access.
-- `/app/.cache/huggingface` — persists downloaded model cache.
-- `/app/.local` — persists locally installed executable Python tools/packages.
-- `/app/static/fonts/custom` — outside `DATA_DIR`; custom-font writes must be disabled or redesigned while the image root is read-only.
+The following upstream convenience mounts remain excluded from the proposed restricted profile:
 
-No host-home, project-root, source-tree, runtime-socket or Podman-socket mount is approved. The Agent workspace is a canonical child of `/app/data`; it is not a separate OS sandbox. A read-only Inspector mount is deferred because no concrete source path or Inspector service contract has been selected. ChromaDB remains a separate unresolved service/storage decision and is not included in this application-container allowlist.
+- /app/logs — the reviewed primary application logger writes beneath DATA_DIR/logs.
+- /app/.ssh — enables Cookbook remote SSH identity access.
+- /app/.cache/huggingface — persists downloaded model cache.
+- /app/.local — persists locally installed executable Python tools/packages.
+- /app/static/fonts/custom — outside DATA_DIR; custom-font writes must be disabled or redesigned while the image root is read-only.
 
-The exact mount list, access modes and negative write tests remain subject to Gate 6 completion in the audit. This guide does not authorize resource creation.
+No host-home, project-root, source-tree, runtime-socket or Podman-socket mount is approved. The Agent workspace is a canonical child of /app/data; it is not a separate OS sandbox. A read-only Inspector mount remains deferred because no concrete source path or Inspector service contract has been selected.
+
+ChromaDB retention is now an accepted architectural decision: a separate internal-only service, its own /data named volume, no host-published port, and independent backup/recovery. The currently pinned 1.5.9 image is **BLOCKED — DO NOT PULL OR RUN** because of CVE-2026-85664. The reviewed 1.5.10.dev326 tag is a development prerelease, not an accepted stable replacement. Chroma is therefore not ready for deployment.
+
+The tmpfs design policy remains provisional: bounded writable /tmp at 256 MiB, non-writable /var/tmp, and bounded writable /dev/shm at 65,536,000 bytes, with the recorded security mount options. The 256 MiB value is not a validated workload capacity.
+
+The exact application mount list, access modes, application-image compatibility and workload/exhaustion contract remain open in Phase 1.4. This guide does not authorize resource creation.
 
 ## 7. Pre-installation gate — no deployment until all conditions are met
 
@@ -266,49 +274,77 @@ Do not fill these fields from assumptions or historical observations. Use the ac
 | 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized. |
 
 
-## 6.6 Gate 6 preflight checkpoint — MOUNT-02 Stage A
+## 6.6 Initial deployment feature profile and admission matrix — PROPOSED
 
-The read-only Stage A preflight passed on 2026-11-09. It verified rootless Podman 6.0.2, the exact cached Python image ID (linux/amd64), availability of the exact disposable container and volume names, and the current rootless UID/GID maps. No resources were created or modified. This does not validate the /app/data mount at runtime and does not authorize resource creation.
+**Purpose:** identify which capabilities may belong in the first restricted deployment and what enforcement must exist before each capability is admitted. This is a planning matrix, not a user-approved feature selection and not evidence that any feature has been safely deployed.
 
-The next step is review and separate approval of the exact Stage B command to create one named volume and one stopped disposable container. Stage C execution requires a further separate approval after read-only inspection of Stage B. See the canonical audit §18.9 for the full command/output and evidence.
+The product vision describes Odysseus's broad intended capabilities. The initial deployment profile must be narrower. A feature is not enabled merely because upstream exposes it, because the UI displays it, or because an Agent prompt says not to use it.
 
-## 6.7 Gate 6 resource-creation checkpoint — MOUNT-02 Stage B
+| Capability / entry point | Proposed initial disposition | Resource and authority considerations | Admission condition before enablement |
+|---|---|---|---|
+| Core conversation and Agent reasoning | **UNDECIDED** | Requires a selected model route, authentication boundary and known service topology. | Complete local-model/provider route decision and the corresponding network/security tests. |
+| Local model route (including a separate LocalAI service) | **DEFER** | Must not use or alter the existing protected LocalAI service as an unapproved test target. | Define a narrowly permitted route and prove it without general host/LAN egress; separately approve any interaction with an existing service. |
+| SQLite/JSON application persistence | **CANDIDATE — CONDITIONAL** | Sensitive state, auth/session data, uploads and Agent workspace converge beneath /app/data. | Validate the actual application image, fixed application identity, effective UID/GID map, data-root consistency, ownership, backup and restore. |
+| ChromaDB semantic/vector RAG | **DEFER — BLOCKED IMAGE** | Retained as a separate internal-only service with independent /data volume and recovery. Current 1.5.9 image is prohibited; no host-published port. | Review and accept a fixed stable image/digest, then validate private networking, storage, backup and recovery. |
+| General Agent filesystem access | **DISABLE** | Workspace and application path checks are not an OS sandbox; broad host/project access is prohibited. | A concrete narrow Inspector design, exact read-only path and independent enforcement tests would be required for any later access. |
+| Shell/Bash, arbitrary Python and detached execution | **DISABLE** | High-authority host/container execution; detached jobs and artifacts can outlive requests. | Separate execution architecture and externally enforced isolation, lifecycle, quotas and operator authorization. Not part of the initial profile. |
+| MCP and arbitrary tool/plugin execution | **DISABLE INITIALLY** | Tool names and prompts do not enforce authority; each server/tool expands network and data access. | Per-tool allowlist, identity, network, data and execution boundary reviewed and tested. |
+| Browser automation and arbitrary URL fetch | **DISABLE INITIALLY** | Browser subprocesses can spool stdout/stderr to temporary files; post-exit read limits do not bound write-time growth. | Decide whether browser is needed; enforce bounded capture during execution, child-process lifecycle and destination policy. |
+| Agent PDF/image/video processing | **DEFER PENDING ADMISSION DESIGN** | Multiple tools share /tmp; decoding/OCR/ffmpeg can expand RAM and temporary storage. | One common reservation mechanism across every enabled producer, bounded process lifecycle, measured resource envelope and exhaustion behavior. |
+| Local speech-to-text | **DEFER** | Local faster-whisper writes temporary audio and uses model RAM/compute; direct API route is separate from Agent tools. | Include the STT route and model workers in the shared resource contract; decide local versus provider mode. |
+| Memory PDF import | **DEFER** | Direct API upload and temporary PDF producer; upload bytes also occupy RAM. | Same document/media admission contract, safe worker cancellation and cleanup. |
+| Writing-style document extraction | **DEFER** | Direct upload and asyncio.to_thread worker; cancelling the awaiting coroutine does not terminate the worker. | Keep input/reservation alive until actual worker completion, or use a supervised terminable process. |
+| Scheduled email processing and PDF attachments | **DISABLE INITIALLY** | Background poller is an independent producer; attachment PDFs use temporary storage; email adds credentials and external side effects. | Credential broker, explicit user authorization, shared admission, scheduling/lifecycle and attachment cleanup policy. |
+| Document conversion and PDF form export | **DEFER** | LibreOffice worker owns temporary directory; FileResponse cleanup runs after response delivery; persistent compose staging is a separate quota class. | Reserve through worker exit, response completion and background cleanup; define persistent staging retention and quota. |
+| Email compose attachment staging | **DISABLE INITIALLY** | Persistent staging under application data, not ephemeral /tmp. | Define per-user/application quota, retention, cleanup, backup and deletion behavior. |
+| GFPGAN/local image enhancement | **DISABLE** | Optional model weights cache under the system temp directory; model package presence is not proof feature is enabled. | Keep disabled or move to a separately bounded persistent cache and include image/model RAM and compute. |
+| Integrations, provider APIs and cloud credentials | **UNDECIDED — NO DIRECT KEY ACCESS** | Provider keys must remain outside the application/Agent mounts; current broker implementation is not proven. | Implement and test a narrow provider broker as sole credential reader, with per-provider permissions and no raw key exposure. |
+| Cookbook, SSH, custom tools/packages and user-local installs | **DISABLE** | Upstream convenience mounts /app/.ssh and /app/.local would widen authority and persist executable tooling. | Separate reviewed design; not admitted by the initial restricted profile. |
+| Custom fonts | **DISABLE / REDESIGN** | Upstream path is outside DATA_DIR and conflicts with a read-only application root. | Disable writes or redesign under a separately reviewed data path. |
+| Scheduled jobs and background managers generally | **DISABLE INITIALLY** | Background work can consume resources independently of interactive sessions and survive browser disconnects. | Enumerate each worker, prove single-owner scheduling or cross-process coordination, and define stop/restart/recovery semantics. |
 
-On 2026-11-09, the approved bounded Stage B setup created the disposable named volume `odysseus-mount02-data-20261109` and stopped restricted container `odysseus-mount02-probe-20261109` (ID `9e8747dd89a928520beef95079077ddc815003c065b43b0bee0733e020e5577c`). The container was not started and Python was not executed. The resources remain in place for read-only inspection.
+### 6.6.1 Shared admission contract required for every enabled producer
 
-MOUNT-02 Stage B2 subsequently passed read-only configuration inspection: exact container ID/image and stopped state, configured user 1000:1000, equivalent effective UID/GID mapping, read-only root, network none, no published ports, configured no-new-privileges and cap-drop-all, and the exact RW named-volume attachment at `/app/data` were confirmed. The volume reports UID/GID 1000:1000, `MountCount=0` and `NeedsCopyUp=true`. EffectiveCaps/BoundingCaps were null while stopped. Runtime mount activation, process-visible ownership, write/readback and persistence remain untested. The container and volume remain in place.
+The Phase 1.4 source inventory (§18.16–§18.17) shows that a single semaphore around Agent media tools would be incomplete. If any document, media, STT, email, memory, browser or export path is enabled, all applicable entry points must participate in one enforceable workload contract.
 
-This checkpoint does not authorize installation or runtime execution. The next step is preparation and review of the exact MOUNT-02 Stage C runtime test, followed by separate explicit user approval before starting the container. Refer to canonical audit §18.9.
+The contract must distinguish at least:
 
-## 6.8 Gate 6 runtime checkpoint — MOUNT-02 Stage C (2026-11-09)
+1. **Ephemeral temporary storage:** reserve capacity before work begins; hold it until the actual worker/process exits and cleanup completes.
+2. **In-memory upload and transformation:** account for request-body bytes, decoded/intermediate representations, model memory and inference/CPU demand separately from disk reservations.
+3. **Persistent caches and staging:** use dedicated paths with independent quotas, retention, backup and cleanup; do not treat them as ephemeral /tmp work.
+4. **Detached operational artifacts:** if ever enabled, define their own storage and lifecycle contract; they are not covered merely by a media semaphore.
+5. **Browser subprocess output:** enforce a write-time output cap or bounded streaming capture, not only a post-execution read limit.
 
-The bounded MOUNT-02 Stage C runtime probe passed its positive named-volume checks. In the exact disposable container, the /app/data volume was active; the Python process ran as UID/GID 1000:1000; marker write/readback succeeded; marker ownership was UID/GID 1000:1000; and marker content and ownership persisted across a container stop/restart.
+A process-local semaphore is acceptable only if the final topology proves one application process and one owner for every relevant background poller. Otherwise, admission must coordinate across processes. For asyncio.to_thread, cancellation of the awaiting coroutine is not worker termination: source files and reservations must remain valid until the worker actually completes. PDF responses retain their reservation through response transmission and background cleanup.
 
-Both five-second stop operations required Podman to escalate from SIGTERM to SIGKILL. The final state was exited / Running=false. This is a shutdown-behavior caveat for the lifecycle gate, not a failure of the positive volume checks.
+On capacity exhaustion, the design must reject before expensive work starts, return a controlled capacity error, avoid automatic retries, and admit new work only after the actual resource owner releases its reservation. **No numeric concurrency, queue, RAM or temporary-storage limits are selected here.** Derive them only after the exact runtime/image, feature set, worker topology and representative workload evidence are available.
 
-The container, volume and marker file remain present. No cleanup was performed. This probe does not establish application-image compatibility, negative writes outside /app/data, an Inspector mount, backup/restore or graceful SIGTERM shutdown. Gate 6 remains open for its unresolved requirements. Runtime-test count is **2/5 since the unchanged v3.20 archive checkpoint**. Installation remains **NOT AUTHORIZED**.
+### 6.6.2 Profile decision status
 
-See the canonical Phase 1.4 audit §18.9 for the recorded command, actual output, evidence limits and continuation handoff. This guide remains a planning document and does not authorize installation.
+- The dispositions above are **assistant-proposed planning defaults**, not user decisions.
+- No capability is silently enabled or permanently removed by this matrix.
+- The user must approve the actual initial feature set before implementation.
+- Any selected feature that cannot satisfy its admission, isolation, lifecycle or recovery conditions remains disabled/deferred.
+- This matrix does not close Gate 6 and does not authorize an image pull, build, container, service, network, mount or host change.
 
+## 6.7 Current Phase 1.4 handoff — 2026-12-12
 
-## 6.9 Gate 6 read-only mount inventory — MOUNT-02-RO-01 (2026-11-09)
+The canonical audit is **v3.49**. It remains **ACTIVE — AUDIT ONLY**. Gate 6 is **OPEN**; Gate 7 is blocked; later resource-enforcement, source/build, execution-bypass, broker, local-model, lifecycle, recovery and final-acceptance gates remain untested or not reached. The functional runtime-test counter remains **3/5 since the unchanged v3.20 archive checkpoint**.
 
-MOUNT-02-RO-01 passed as a read-only inspection of the exact stopped probe. The recorded configuration has a read-only root, network mode `none`, configured user `1000:1000`, an empty `HostConfig.Tmpfs` object, `ShmSize=65536000`, one explicit RW named volume at `/app/data`, and no image-declared volumes. The rootfs diff listed only `A /app` and `A /app/data`.
+The latest audit blockers and constraints carried into this guide are:
 
-This does not prove live `/dev/shm` mount behavior or permissions/writability of `/tmp`, `/var/tmp` or any other path. Runtime negative-write behavior remains untested. No Inspector mount is selected. The container, volume and Stage C marker remain retained. Runtime-test accounting remains **2/5 since the unchanged v3.20 archive checkpoint**. See canonical audit §18.9 for the exact command, output and limitations. Installation remains **NOT AUTHORIZED**.
+- ChromaDB retention is accepted, but the pinned 1.5.9 image is **BLOCKED — DO NOT PULL OR RUN**; no accepted fixed stable candidate is recorded.
+- The cross-path producer inventory is complete only to the stated targeted source-review scope. The enabled-feature admission matrix and enforceable reservation/lifecycle interface are the next design dependencies.
+- The 256 MiB /tmp ceiling remains provisional, not validated workload capacity.
+- The actual Odysseus application image and application-identity mount compatibility have not been proven.
+- No numeric concurrency, queue, RAM or temporary-storage limits have been selected.
+- Installation remains **NOT AUTHORIZED** under the audit's conditional all-gates-green rule.
 
+**Phase transition:** this guide is now the active planning workspace for defining the proposed first-deployment feature profile and translating proven requirements into a future deployment plan. That does not close or pass Phase 1.4. The audit remains authoritative and must be resumed for its open gates; only its own evidence-backed closure process can change its status. The installation guide remains non-executable until all required gates pass and the user separately approves the exact installation plan.
 
-## 6.10 Gate 6 live mount inspection — MOUNT-02-RO-02 (2026-11-10)
+## 12. Change history
 
-MOUNT-02-RO-02 passed as a bounded live metadata inspection. The process ran as UID/GID 1000:1000. /tmp, /var/tmp and /dev/shm are separate writable tmpfs mounts; /app is covered by the read-only fuse-overlayfs root mount; /app/data is a separate writable ext4 named volume. No writes were attempted. The exact probe was stopped and verified exited, with the previously observed five-second SIGTERM timeout and SIGKILL escalation.
-
-For UID 1000, a negative create attempt directly in /app remains DAC-confounded because /app is mode 1755 and that identity lacks directory write permission. RO-03 subsequently established a candidate for a separate negative-write test as UID/GID 0:0 with all inspected capability sets zero; /app is owned by 0:0 and grants owner write/execute permission. The actual write-denial behavior and errno remain untested and require a separate reviewed command and explicit approval. No permission or mount changes are authorized. Acceptance-test count remains **2/5**; installation remains **NOT AUTHORIZED**. See canonical audit v3.38.
-
-
-## 6.11 Gate 6 root identity and capability inspection — MOUNT-02-RO-03 (2026-11-10)
-
-MOUNT-02-RO-03 passed as a bounded read-only runtime inspection. The exact probe's root-identity inspection process reported UID/GID/EUID/EGID 0:0, with `CapInh`, `CapPrm`, `CapEff`, `CapBnd` and `CapAmb` all zero. The `/app` directory was owned by 0:0, mode 1755, and its owner write/execute permission bits were present.
-
-Together with RO-02's live read-only mount evidence, `/app` is a suitable candidate for a separately approved negative-write test using root identity without capabilities. The actual write-denial behavior and errno remain **NOT TESTED**. This does not make `/app` a clean target for UID 1000 because that identity lacks directory write permission.
-
-The probe was stopped and verified exited; SIGTERM again timed out after five seconds and Podman escalated to SIGKILL. No files or resources were changed. Functional acceptance-test count remains **2/5**. See canonical audit v3.38 for the full evidence and limitations. Installation remains **NOT AUTHORIZED**.
+| Date | Change |
+|---|---|
+| 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized. |
+| 2026-12-12 | Reconciled the guide with Phase 1.4 audit v3.49. Corrected stale MOUNT-02 statements, recorded the current Gate 6/7 blockers and Chroma image prohibition, and added a proposed feature/admission matrix plus cross-path resource-lifecycle contract. The matrix is explicitly unapproved; no numeric limits, deployment actions or installation authorization were introduced.
