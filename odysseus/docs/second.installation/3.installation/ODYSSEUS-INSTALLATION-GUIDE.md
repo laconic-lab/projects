@@ -37,7 +37,8 @@ If this guide conflicts with current audit evidence or the shared baseline, stop
 | Target host | Steam Deck OLED / SteamOS |
 | Container manager under audit | Rootless Podman |
 | Candidate upstream | odysseus-dev/odysseus |
-| Source pin | 1c1509094963f9eb9445928d57f2856296057cf4 (recorded Phase 1.4 pin; revalidate before any build) |
+| Source pin | 1c1509094963f9eb9445928d57f2856296057cf4 (recorded Phase 1.4 pin; retained as historical audit input, not yet re-approved for a future build) |
+| PF-06 upstream review | Active `dev` HEAD `57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16` reviewed 2026-12-12; 236 commits ahead of the recorded pin; source/image baseline still unresolved |
 | Deployment name | odysseus-box (lowercase) |
 | Durable project root | /home/deck/odysseus-box/ — project convention / proposed layout, not yet deployed |
 | Installation status | NOT AUTHORIZED |
@@ -63,8 +64,9 @@ flowchart TB
     H["Steam Deck OLED · SteamOS host"]
     P["Rootless Podman · deck user"]
     SRC["Pinned Odysseus source/build inputs"]
-    APP["Odysseus application container\nfixed non-root identity\nread-only root filesystem (subject to compatibility)"]
-    DATA[("Podman named volume\n/app/data\napplication state")]
+    APP["Odysseus application container\nfixed non-root identity\nrootless/read-only compatibility unresolved"]
+    DATA[("Podman named volume\n/app/data\nprimary application state")]
+    WRITES["Additional upstream writable roots\nlogs, .ssh, .local, .cache, .npm, bin, .config, llama.cpp, services/cache/search\nmount/tmpfs design pending"]
     NET["Restricted Podman network\nfinal topology / egress policy pending"]
     CH["ChromaDB service container\nseparate internal-only service"]
     CHDATA[("Separate ChromaDB named volume\n/data")]
@@ -75,6 +77,7 @@ flowchart TB
     SRC -. "reviewed build input" .-> P
     P --> APP
     APP <--> DATA
+    APP -. "additional writable paths to resolve" .-> WRITES
     APP -. "only if approved and image unblocked" .-> NET
     NET -. "internal service traffic only" .-> CH
     CH <--> CHDATA
@@ -87,15 +90,53 @@ flowchart TB
 **How to read this design**
 
 1. **Host layer:** SteamOS remains the host. Podman is invoked directly in rootless mode as the `deck` user. No Distrobox is required to launch or contain the application.
-2. **Build layer:** the Odysseus image is to be built from a reviewed, exact upstream commit and pinned build inputs. Build method, base-image digests and dependency reproducibility remain subject to PF-06 and the audit. No build or pull is currently authorized.
-3. **Application layer:** one dedicated Odysseus container, with a fixed non-root application identity and the narrowest viable capabilities, namespaces, mounts and filesystem permissions. The final identity and volume ownership contract remain unresolved.
-4. **Persistence layer:** a dedicated Podman named volume is the current candidate for the application's single persistent `/app/data` mount. It is not a bind mount of the host home or project directory. MOUNT-02 tested a disposable probe volume; it did **not** validate the real application image or its final identity.
-5. **Optional service layer:** ChromaDB is a separate service, not part of the Odysseus application container. If included, it must be reachable only over an approved internal network and use its own named volume. The currently pinned ChromaDB 1.5.9 image remains **BLOCKED — DO NOT PULL OR RUN**; therefore this service is not presently deployable.
-6. **Access layer:** the intended default is local access through a loopback-only host-published endpoint, not LAN/public exposure. Exact port mapping and network interaction must be finalized and tested; the diagram is not a port or firewall specification.
+2. **Build layer:** the image must come from a reviewed exact source commit and reproducible inputs. PF-06 has now captured the active upstream branch and build contract, but no source baseline, base-image digest, complete dependency lock or final image digest has been accepted. No build or pull is authorized.
+3. **Application layer:** upstream supports a direct non-root startup path, but its startup checks require multiple writable directories. The stock Dockerfile does not install Bubblewrap, while current native Agent shell/Python containment requires it and fails closed without it. A derived image/runtime compatibility design is therefore unresolved.
+4. **Persistence layer:** `/app/data` remains the primary sensitive-state volume candidate, but it is **not** the only writable path required by the stock upstream startup contract. Additional paths must be classified as persistent volumes, bounded tmpfs, or removed by a reviewed feature/profile change. MOUNT-02 did **not** validate the real application image or identity.
+5. **Service layer:** upstream Compose includes SearXNG and ChromaDB dependencies plus a separate ntfy service. ChromaDB 1.5.9 remains **BLOCKED — DO NOT PULL OR RUN**. The SearXNG image is separately digest-pinned upstream, but its compatibility with the final Podman topology is not accepted.
+6. **Access layer:** upstream Compose defaults to loopback host port `7011` mapped to container port `7000`. This is a candidate reference only; the final endpoint, healthcheck and network topology must be tested. No LAN/public exposure is approved.
 7. **Host project directory:** `/home/deck/odysseus-box/` is for durable deployment definitions, reviewed scripts, source/build records, backups and recovery material. It is not to be mounted wholesale into the application container. The proposed path was absent at the last pre-flight inspection and has not been created.
 8. **Distrobox:** not in the runtime path. A separate Distrobox may be considered later for developer tooling, but it would not provide the Odysseus application security boundary and is not required by this design.
 
 **What is deliberately not shown as settled:** final UID/GID mapping and volume ownership; exact app and service image digests; final network topology and egress; application port; ChromaDB replacement image; enabled feature profile; resource/exhaustion limits; and backup/restore acceptance. These remain audit/design dependencies. This schema must not be used as an installation recipe or interpreted as authorization.
+
+### 3.2 PF-06 upstream source/build review — 2026-12-12
+
+**Status: EVIDENCE CAPTURED — ACCEPTANCE INCOMPLETE.**
+
+**Repository and source baseline**
+
+- The active upstream repository is [odysseus-dev/odysseus](https://github.com/odysseus-dev/odysseus), whose default branch is `dev`.
+- The reviewed branch head is [`57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16`](https://github.com/odysseus-dev/odysseus/commit/57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16).
+- The recorded Phase 1.4 pin [`1c1509094963f9eb9445928d57f2856296057cf4`](https://github.com/odysseus-dev/odysseus/commit/1c1509094963f9eb9445928d57f2856296057cf4) is an ancestor **236 commits behind** that branch head. It remains the historical audit input; changing the build baseline requires an explicit source-baseline reconciliation.
+- [odysseus-dev/odysseus-current](https://github.com/odysseus-dev/odysseus-current) is a separate repository whose reviewed `dev` head is the commit titled “Initial public snapshot” (`142b93ad86073efb24981df385423f58fe5376b1`). Its Dockerfile is older and materially simpler than the active repository's current Dockerfile. It is not treated as the current deployment source.
+
+**Build and supply-chain observations**
+
+- The active [Dockerfile](https://github.com/odysseus-dev/odysseus/blob/57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16/Dockerfile) uses `python:3.14.10-slim` without an immutable base-image digest. Apt packages are installed without exact package-version pins.
+- The current `requirements.txt` is not a complete hash-locked dependency set. The Dockerfile installs it with ordinary `pip install -r requirements.txt`. `requirements-bootstrap.txt` hash-pins the bootstrap pip and certifi wheels only; it does not lock the complete application dependency graph.
+- The Docker CLI is version-pinned and its downloaded archive is checksum-verified. This does not make the rest of the image build reproducible.
+- The [container publish workflow](https://github.com/odysseus-dev/odysseus/blob/57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16/.github/workflows/docker-publish.yml) builds `linux/amd64` and `linux/arm64` on separate runners and publishes a multi-architecture GHCR manifest. The `ci / docker publish` run for the reviewed head reported success. The exact resulting registry manifest digest has not been captured or accepted.
+- The Steam Deck's x86_64 architecture corresponds to the workflow's `linux/amd64` target. No build, image pull or target-host compatibility test has been performed. The intended no-toolchain-on-SteamOS route remains a verified, immutable GHCR image, once its digest and provenance are recorded.
+
+**Application runtime and filesystem contract**
+
+- The upstream Dockerfile creates an `odysseus` account at UID/GID `1000:1000`. The normal entrypoint starts with root initialization, adjusts the service identity and directory-root ownership, then drops privileges. Upstream also documents direct non-root startup (for example `--user 1000:1000`), which bypasses root initialization and requires all mounted paths to be pre-provisioned.
+- The non-root startup check in `docker/container_setup.py` requires writable directories at `/app/data`, `/app/logs`, `/app/.ssh`, `/app/.local`, `/app/.cache`, `/app/.npm`, `/app/bin`, `/app/.config`, `/app/llama.cpp` and `/app/services/cache/search`. An existing `/app/.cache/huggingface` path has a separate read-only-access allowance.
+- Upstream Compose mounts `/app/data`, `/app/logs`, `/app/.ssh`, `/app/.cache/huggingface` and `/app/.local`. Other startup-checked directories are writable image directories in the normal writable-root deployment.
+- Consequently, the current one-volume `/app/data` proposal is not a complete writable-path contract for the stock image. A read-only root filesystem would require explicit bounded tmpfs/volume mounts or a reviewed image/startup change for every required writable path. No additional mount is approved by this review.
+- The upstream server listens on container port `7000`; Compose defaults to host `127.0.0.1:7011`. Its Compose service also depends on healthy SearXNG and a started ChromaDB service. ntfy is a separate service. These are upstream defaults, not an accepted deployment recipe.
+
+**Agent execution compatibility and network boundary**
+
+- [`src/containment.py`](https://github.com/odysseus-dev/odysseus/blob/57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16/src/containment.py) sets enforcing mode and requires filesystem, process-tree and wall-clock containment for model-reachable native subprocesses. Bubblewrap is the Linux mechanism that provides the required filesystem/process-tree dimensions; the weaker process-group mechanism does not satisfy them, so execution fails closed when Bubblewrap is unavailable.
+- The active Dockerfile's apt package list does **not** install Bubblewrap. Therefore the stock image has no evidenced path to satisfy the current native Agent shell/Python containment contract. Adding Bubblewrap to a derived image would still require a functional probe inside the actual rootless Podman runtime; package presence alone is not acceptance.
+- The native execution spec defaults to inherited networking. Network isolation is added only when a caller explicitly requests it; the standard `agent_spec` path does not do so. The application and its Agent subprocesses share the container network namespace, so a Podman network restriction applies to both. It does not create Agent-only egress isolation.
+- `THREAT_MODEL.md` still describes a “No shell/filesystem sandbox” gap, while current `src/containment.py` and `specs/shell-mcp.md` describe the Bubblewrap-based enforcing path. This documentation discrepancy must be reconciled before using the threat-model text as current implementation evidence.
+
+**PF-06 disposition**
+
+Source and build inputs have been inspected, but PF-06 is **not accepted as PASS**. The source pin has not been re-approved; base-image and full dependency immutability are unresolved; the registry digest is not recorded; the stock image's writable-path contract conflicts with the proposed single-volume/read-only-root design; and native Agent execution lacks Bubblewrap in the stock image. No source was cloned to SteamOS, no image was pulled or built, and no host resource was changed.
 
 ## 4. Durable host layout and SteamOS-update resilience
 
@@ -170,7 +211,7 @@ The following are requirements for any proposed initial deployment profile. They
 
 ### 6.2 Application state
 
-The source review identifies /app/data as the primary sensitive application-state root. It may contain the app key, auth/vault/session data, database and user uploads. It is not an Agent sandbox.
+The source review identifies /app/data as the primary sensitive application-state root. It may contain the app key, auth/vault/session data, database and user uploads. It is not an Agent sandbox. PF-06 also confirms that the stock upstream image requires additional writable runtime directories outside /app/data; their persistent-versus-ephemeral disposition remains unresolved.
 
 - Keep DATA_DIR and DATABASE_URL consistent and explicitly verified.
 - Back up the complete required application state consistently.
@@ -194,27 +235,42 @@ The proposed initial profile is default-deny for powerful Agent capabilities:
 
 - Do not use the default rootless bridge as an Agent isolation boundary; recorded probes showed LAN/router and public HTTPS access.
 - --network=none and a dedicated internal network have demonstrated specific blocked paths, but the final topology and permitted service-to-service flows remain to be designed and tested.
+- Current upstream native Agent subprocess specs default to inherited networking; network isolation is only applied when explicitly requested. The application and subprocesses share the same container network namespace, so a Podman network policy cannot isolate Agent egress while independently preserving application access to cloud providers and local model services.
+- Any later admission of shell/Python execution requires a deliberate Agent egress design (for example, explicit per-execution network isolation where compatible, or a separately contained executor). Do not claim Agent-specific network isolation from the current Podman network tests.
 - No public exposure by default. Prefer loopback and an approved SSH tunnel where suitable.
 - Manual lifecycle is the default. No boot autostart, scheduled job or automatic restart without separate approval.
 - Document startup order, shutdown behavior, health checks and recovery.
 
-## 6.5 Gate 6 mount scope — current evidence and limits
+## 6.5 Gate 6 mount scope — current evidence and PF-06 source delta
 
-The pinned-source review identifies **one provisional application-container persistent mount**: a dedicated rootless Podman named volume at /app/data, read/write. The disposable MOUNT-02 probe subsequently passed positive mount activation, write/readback and restart-persistence checks. RO-01 through RO-04 also passed their scoped inspections, including a negative write returning EROFS under the tested root identity with all inspected capability sets zero.
+The audit's provisional persistent-state candidate remains **one dedicated rootless Podman named volume at /app/data**, read/write. The disposable MOUNT-02 probe subsequently passed positive mount activation, write/readback and restart-persistence checks. RO-01 through RO-04 also passed their scoped inspections, including a negative write returning EROFS under the tested root identity with all inspected capability sets zero.
 
 These results validate the disposable probe configuration only. They do not prove compatibility or ownership behavior for the actual Odysseus application image and its final application identity, nor do they complete the broader Gate 6 contract.
 
-The following upstream convenience mounts remain excluded from the proposed restricted profile:
+PF-06 source review adds an important runtime constraint: the stock upstream image's non-root startup check requires these writable directory roots:
 
-- /app/logs — the reviewed primary application logger writes beneath DATA_DIR/logs.
-- /app/.ssh — enables Cookbook remote SSH identity access.
-- /app/.cache/huggingface — persists downloaded model cache.
-- /app/.local — persists locally installed executable Python tools/packages.
-- /app/static/fonts/custom — outside DATA_DIR; custom-font writes must be disabled or redesigned while the image root is read-only.
+- /app/data
+- /app/logs
+- /app/.ssh
+- /app/.local
+- /app/.cache
+- /app/.npm
+- /app/bin
+- /app/.config
+- /app/llama.cpp
+- /app/services/cache/search
+
+If /app/.cache/huggingface exists, it has a separate read-only-access allowance. Upstream Compose mounts /app/data, /app/logs, /app/.ssh, /app/.cache/huggingface and /app/.local. The remaining checked paths are image-owned writable directories in the ordinary writable-root deployment.
+
+Therefore, the proposed single /app/data volume is **not** a complete mount contract for the stock upstream image. A read-only root filesystem would require an explicit decision for every other checked path: a separately approved persistent volume, a bounded tmpfs, or a reviewed upstream-derived image/startup change. The fact that a directory is created in the image does not make it writable when the root filesystem is read-only. No additional mount or tmpfs is approved by this source review.
+
+The stock image's direct non-root startup path bypasses root ownership repair, but the service identity must already be able to write every required path. UID/GID mapping and volume ownership remain unproven for the actual application image.
 
 No host-home, project-root, source-tree, runtime-socket or Podman-socket mount is approved. The Agent workspace is a canonical child of /app/data; it is not a separate OS sandbox. A read-only Inspector mount remains deferred because no concrete source path or Inspector service contract has been selected.
 
-ChromaDB retention is now an accepted architectural decision: a separate internal-only service, its own /data named volume, no host-published port, and independent backup/recovery. The currently pinned 1.5.9 image is **BLOCKED — DO NOT PULL OR RUN** because of CVE-2026-85664. The reviewed 1.5.10.dev326 tag is a development prerelease, not an accepted stable replacement. Chroma is therefore not ready for deployment.
+The upstream Compose definition also mounts /app/static/fonts/custom only through a separate feature overlay; custom-font writes remain disabled or require redesign while the image root is read-only.
+
+ChromaDB retention is an accepted architectural decision: a separate internal-only service, its own /data named volume, no host-published port, and independent backup/recovery. The currently pinned 1.5.9 image is **BLOCKED — DO NOT PULL OR RUN** because of CVE-2026-85664. The reviewed 1.5.10.dev326 tag is a development prerelease, not an accepted stable replacement. Chroma is therefore not ready for deployment. The upstream Compose app also depends on a healthy SearXNG service; that dependency must be retained, replaced or explicitly excluded in the selected feature profile.
 
 The tmpfs design policy remains provisional: bounded writable /tmp at 256 MiB, non-writable /var/tmp, and bounded writable /dev/shm at 65,536,000 bytes, with the recorded security mount options. The 256 MiB value is not a validated workload capacity.
 
@@ -275,7 +331,7 @@ A command is not pre-flight merely because it is described as a check. It must b
 | PF-03 | Storage capacity | Free bytes/inodes for the intended project filesystem and relevant Podman storage filesystem; mount/filesystem identity | **EVIDENCE CAPTURED — 393 GiB free; 14,654,308 inodes free; shared ext4 filesystem** |
 | PF-04 | Existing Odysseus resources | Exact-name inventory of Odysseus containers, images, volumes and networks; no mutation or cleanup | **EVIDENCE CAPTURED — audit probe, linked Python image and named volume identified; no Odysseus-tagged images/networks or separate application container evidenced** |
 | PF-05 | Project-root state | Whether /home/deck/odysseus-box exists; if present, inspect only its metadata and contents needed to identify pre-existing state; do not create or alter it | **EVIDENCE CAPTURED — proposed path absent; no directory created** |
-| PF-06 | Source and build inputs | Revalidate approved repository, exact commit, Dockerfile/build context, base-image digests, dependency locks and architecture compatibility | **PENDING — source review required** |
+| PF-06 | Source and build inputs | Revalidate approved repository, exact commit, Dockerfile/build context, base-image digests, dependency locks and architecture compatibility | **EVIDENCE CAPTURED — active `dev` HEAD 57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16 reviewed; 236 commits ahead of recorded pin; build reproducibility, image digest and runtime compatibility unresolved; acceptance incomplete** |
 | PF-07 | Service/image dependencies | Resolve the ChromaDB image blocker and verify every required image against current security/advisory evidence before any pull | **BLOCKED — current 1.5.9 pin must not be pulled or run** |
 | PF-08 | Initial feature profile | User-reviewed enable/defer/disable decisions; shared admission and worker-lifecycle requirements for every enabled producer | **PROPOSED — not yet user-approved** |
 | PF-09 | Audit and authorization | Phase 1.4 all-gates-green transition plus separate approval of the exact installation plan | **BLOCKED — Phase 1.4 remains open** |
