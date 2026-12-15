@@ -1,22 +1,22 @@
 # Odysseus — Future Installation & Deployment Guide
 
 > **Document type:** Future installation plan and controlled deployment record  
-> **Status:** PLANNING — NOT AUTHORIZED / NOT EXECUTABLE  
+> **Status:** IMPLEMENTATION AUTHORIZED — STAGED / NOT YET DEPLOYED  
 > **Applies to:** Odysseus second rebuild  
 > **Canonical path:** odysseus/docs/second.installation/3.installation/ODYSSEUS-INSTALLATION-GUIDE.md  
-> **Last reviewed:** 2026-12-12
+> **Last reviewed:** 2026-12-16
 
 ## 1. Purpose and phase separation
 
-This document collects the requirements, decisions and future procedures needed for a later Odysseus installation. It is deliberately separate from the Phase 1.4 deployment-feasibility audit.
+This document records the requirements, decisions and controlled implementation procedures for the Odysseus second rebuild. It is separate from the Phase 1.4 deployment-feasibility audit.
 
 - **Audit 1 — Phase 1.3:** source-level security audit; closed as a source audit only.
 - **Audit 2 — Phase 1.4:** deployment feasibility and runtime security audit; active.
-- **Installation — 3.installation:** a future phase. This document is a planning record until the audit is complete and the user separately authorizes installation.
+- **Installation — 3.installation:** implementation is authorized as of 2026-12-16; deployment proceeds in controlled stages and remains subject to technical acceptance.
 
 The audit remains the authoritative source for test evidence, technical findings, blockers, gate status and its conditional authorization rule. This guide must not rewrite audit results or turn proposals into verified facts.
 
-**Current decision: INSTALLATION NOT AUTHORIZED.** No installation command in this document is currently approved for execution.
+**Current decision: INSTALLATION AUTHORIZED — STAGED IMPLEMENTATION.** The user's explicit authorization dated 2026-12-16 supersedes the audit's former conditional approval rule. This does not convert unresolved gates into PASS or authorize unrelated host changes.
 
 ## 2. Governing documents and order of authority
 
@@ -37,17 +37,17 @@ If this guide conflicts with current audit evidence or the shared baseline, stop
 | Target host | Steam Deck OLED / SteamOS |
 | Container manager under audit | Rootless Podman |
 | Candidate upstream | odysseus-dev/odysseus |
-| Source pin | 1c1509094963f9eb9445928d57f2856296057cf4 (recorded Phase 1.4 pin; retained as historical audit input, not yet re-approved for a future build) |
-| PF-06 upstream review | Active `dev` HEAD `57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16` reviewed 2026-12-12; 236 commits ahead of the recorded pin; source/image baseline still unresolved |
+| Source pin | 1c1509094963f9eb9445928d57f2856296057cf4 (historical audit pin; not re-approved for build) |
+| PF-06 upstream review | Active `dev` HEAD `57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16` reviewed 2026-12-12; 236 commits ahead; baseline selection required before build |
 | Deployment name | odysseus-box (lowercase) |
-| Durable project root | /home/deck/odysseus-box/ — project convention / proposed layout, not yet deployed |
-| Installation status | NOT AUTHORIZED |
+| Durable project root | /home/deck/odysseus-box/ — approved deployment location; creation pending first staged install action |
+| Installation status | AUTHORIZED — staged implementation |
 | Application container | Not created |
 | Production network | Not created |
-| Build | Not authorized or performed |
+| Build | Not yet performed; authorized when immutable inputs and profile are accepted |
 | Agent execution | Disabled by default in the proposed initial profile |
 | Lifecycle | Manual start/stop by default; no boot autostart or automatic restart without separate approval |
-| Current Phase 1.4 state | ACTIVE — Gate 6 OPEN; Gate 7 and later gates blocked/not tested; installation NOT AUTHORIZED |
+| Current Phase 1.4 state | ACTIVE — Gate 6 OPEN; Gate 7 and later gates blocked/not tested; installation authorized but technically gated |
 | ChromaDB | Retention selected as a separate internal-only service with independent /data volume and recovery; current 1.5.9 image BLOCKED — DO NOT PULL OR RUN |
 
 These are planning constraints, not a claim that the deployment exists.
@@ -405,7 +405,7 @@ A command is not pre-flight merely because it is described as a check. It must b
 | PF-06 | Source and build inputs | Revalidate approved repository, exact commit, Dockerfile/build context, base-image digests, dependency locks and architecture compatibility | **EVIDENCE CAPTURED — active `dev` HEAD 57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16 reviewed; 236 commits ahead of recorded pin; build reproducibility, image digest and runtime compatibility unresolved; acceptance incomplete** |
 | PF-07 | Service/image dependencies | Resolve the ChromaDB image blocker and verify every required image against current security/advisory evidence before any pull | **BLOCKED — current 1.5.9 pin must not be pulled or run** |
 | PF-08 | Initial feature profile | User-reviewed enable/defer/disable decisions; shared admission and worker-lifecycle requirements for every enabled producer | **PROPOSED — not yet user-approved** |
-| PF-09 | Audit and authorization | Phase 1.4 all-gates-green transition plus separate approval of the exact installation plan | **BLOCKED — Phase 1.4 remains open** |
+| PF-09 | Audit and authorization | User explicitly authorized staged installation on 2026-12-16; technical gates remain open and constrain enabled features | **AUTHORIZATION GRANTED — staged implementation; not a gate PASS** |
 
 PF-00 is a documentation reconciliation only. It is not host evidence and does not count as a runtime test. No PF-01 through PF-09 host-side activity has been represented as executed by this document.
 
@@ -467,9 +467,9 @@ Stop and report without attempting repair if:
 - A command would require a write, pull, build, install, service change or broader inspection.
 - Any result conflicts with the canonical Phase 1.4 audit.
 
-### 8.5 Subsequent installation workflow — reserved, not executable
+### 8.5 Authorized staged installation workflow
 
-Only after pre-flight and all authorization gates are complete may a separately approved installation plan define:
+The user's installation authorization is active. The following sequence is the implementation framework; each stage must still satisfy its own technical prerequisites and must not enable capabilities whose security boundary is unresolved:
 
 1. Backup and preservation of any pre-existing state.
 2. Source acquisition at the approved exact commit.
@@ -482,7 +482,7 @@ Only after pre-flight and all authorization gates are complete may a separately 
 9. Backup/restore test to a separate location.
 10. Handover of exact versions/digests, commands, paths, endpoints, lifecycle and recovery procedures.
 
-**Do not execute this sequence from this planning document.** No command-level installation procedure has been validated or authorized.
+**Execution rule:** do not run a generic sequence blindly. Commands must be generated for the exact accepted source/image/profile and the current SteamOS baseline. No command-level deployment recipe has yet been validated.
 
 ## 9. SteamOS update and binary repair procedure — future requirement
 
@@ -544,6 +544,7 @@ Do not fill these fields from assumptions or historical observations. Use the ac
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | Recorded explicit user authorization for staged Odysseus installation, superseding the former all-gates-green authorization condition. Updated status and implementation workflow; Gate 6/7 and source/build blockers remain unchanged and continue to constrain enabled features. |
 | 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized. |
 | 2026-12-12 | Recorded PF-03 filesystem/inode capacity, PF-04 historical probe container and volume inventory with unresolved image/resource relationships, and PF-05 absence of the proposed project root. PF-04 remains partial; no host resources were changed and installation remains unauthorized. |
 
@@ -603,7 +604,7 @@ On capacity exhaustion, the design must reject before expensive work starts, ret
 
 ## 6.7 Current Phase 1.4 handoff — 2026-12-12
 
-The canonical audit is **v3.49**. It remains **ACTIVE — AUDIT ONLY**. Gate 6 is **OPEN**; Gate 7 is blocked; later resource-enforcement, source/build, execution-bypass, broker, local-model, lifecycle, recovery and final-acceptance gates remain untested or not reached. The functional runtime-test counter remains **3/5 since the unchanged v3.20 archive checkpoint**.
+The canonical audit is **v3.50**. It is ACTIVE — STAGED IMPLEMENTATION AUTHORIZED.
 
 The latest audit blockers and constraints carried into this guide are:
 
@@ -612,9 +613,9 @@ The latest audit blockers and constraints carried into this guide are:
 - The 256 MiB /tmp ceiling remains provisional, not validated workload capacity.
 - The actual Odysseus application image and application-identity mount compatibility have not been proven.
 - No numeric concurrency, queue, RAM or temporary-storage limits have been selected.
-- Installation remains **NOT AUTHORIZED** under the audit's conditional all-gates-green rule.
+- Installation is **AUTHORIZED — STAGED IMPLEMENTATION** by the user's explicit decision dated 2026-12-16. Gate status remains independent of authorization.
 
-**Phase transition:** this guide is now the active planning workspace for defining the proposed first-deployment feature profile and translating proven requirements into a future deployment plan. That does not close or pass Phase 1.4. The audit remains authoritative and must be resumed for its open gates; only its own evidence-backed closure process can change its status. The installation guide remains non-executable until all required gates pass and the user separately approves the exact installation plan.
+**Phase transition:** this guide is now the active planning workspace for defining the proposed first-deployment feature profile and translating proven requirements into a future deployment plan. That does not close or pass Phase 1.4. The audit remains authoritative and must be resumed for its open gates; only its own evidence-backed closure process can change its status. The installation guide is now the active implementation record. Unresolved gates still constrain the initial feature profile; no feature may be enabled merely because installation is authorized.
 
 ## 12. Change history
 
