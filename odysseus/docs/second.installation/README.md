@@ -4,7 +4,7 @@
 |:--|:--|
 | **Project** | Odysseus |
 | **Documentation scope** | Second rebuild attempt |
-| **Current status** | Audit and feasibility assessment — installation not authorized |
+| **Current status** | Phase 1.4 active; staged Odysseus installation authorized (2026-12-16) |
 | **Repository** | [laconic-lab/projects](https://github.com/laconic-lab/projects) |
 
 ---
@@ -13,7 +13,7 @@
 
 ## 1. Purpose
 
-This directory governs the second Odysseus rebuild. The name `second.installation` is a historical identifier for this rebuild attempt; it does **not** mean that installation is currently authorized or underway.
+This directory governs the second Odysseus rebuild. The name `second.installation` is a historical identifier for this rebuild attempt. Installation is now authorized for staged implementation as of 2026-12-16.
 
 The purpose of this work is not simply to make Odysseus start successfully, nor merely to produce a container that passes a generic hardening checklist. It is to establish, with source review and bounded runtime evidence, that Odysseus can provide its intended local-agent capabilities **without receiving authority over the Steam Deck that the operator has not deliberately granted**.
 
@@ -62,10 +62,10 @@ The design follows least privilege, deny-by-default, separation of services and 
 The work is organized into two independent audits followed by a separate, future installation phase:
 
 - **Audit 1 — Phase 1.3:** source-level security audit of the local Odysseus Agent, its authority, execution routes and trust boundaries. Closed as a source audit only.
-- **Audit 2 — Phase 1.4:** deployment feasibility and runtime security validation. Active; installation is not authorized.
-- **Installation — 3.installation:** a separate future deployment phase. Its guide records requirements and pending procedures only; it does not authorize installation.
+- **Audit 2 — Phase 1.4:** deployment feasibility and runtime security validation. Active; technical gates remain open.
+- **Installation — 3.installation:** staged deployment is explicitly authorized by the user on 2026-12-16; the guide is the active implementation record.
 
-A successful build, a healthy service, or a passing individual test is not installation authorization. Installation remains prohibited until every required gate is evidence-backed GREEN/PASS, unresolved blockers and accepted residual risks are explicitly dispositioned, the final installation plan is reviewed, and the user separately approves that exact plan.
+Authorization is distinct from technical acceptance. The user's explicit authorization supersedes the former all-gates-green approval condition, but unresolved blockers still constrain which components and capabilities may be deployed. No failed, partial, blocked or untested gate is silently promoted to PASS.
 
 ---
 
@@ -129,7 +129,7 @@ This is the product-facing companion for the second rebuild. It describes what O
 
 ## 4. Audit 2 — Phase 1.4 deployment feasibility
 
-**ACTIVE — AUDIT ONLY**
+**ACTIVE — STAGED IMPLEMENTATION AUTHORIZED**
 
 Canonical document:
 
@@ -139,9 +139,9 @@ This is the **single source of truth** for Audit 2's current status, evidence, c
 
 The audit determines whether the target architecture can be enforced on SteamOS before any installation decision. It includes rootless Podman identity/mount/network/cgroup validation and an explicit comparison of Podman, Distrobox, LXC, LXD, Incus, Docker/Compose and virtual-machine approaches.
 
-### Current Phase 1.4 / Gate 6 status — canonical audit v3.49 (2026-12-06)
+### Current Phase 1.4 / Gate 6 status — canonical audit v3.50 (2026-12-16)
 
-**Installation remains NOT AUTHORIZED.** Functional runtime-test count is **3/5** since the unchanged v3.20 archive checkpoint. The latest work is a read-only cross-path source inventory recorded in canonical audit §18.17; it does not increment the runtime-test counter and does not trigger an archive snapshot.
+**Installation is AUTHORIZED — STAGED IMPLEMENTATION.** Functional runtime-test count remains **3/5** since the unchanged v3.20 archive checkpoint. The latest work is a read-only cross-path source inventory recorded in canonical audit §18.17; it does not increment the runtime-test counter and does not trigger an archive snapshot.
 
 The user selected ChromaDB retention as a separate internal-only service, with its own `/data` named volume and independent backup/recovery. The exact pinned 1.5.9 image remains **BLOCKED — DO NOT PULL OR RUN** because of CVE-2026-85664. The 2026-12-06 official release recheck still identifies 1.5.9 as the latest stable release; the latest surfaced 1.5.10 version is `1.5.10.dev326`, a development prerelease, not an accepted stable replacement. Do not substitute a development tag.
 
@@ -151,7 +151,7 @@ The tmpfs design policy remains: writable bounded `/tmp`, non-writable `/var/tmp
 
 **Dispatch/worker trace update:** within one Agent stream, tool blocks are awaited sequentially. Detached runs are keyed by session, so same-session replacement is not a process-wide concurrency limit and independent sessions can still run concurrently. Blocking media work is dispatched through `asyncio.to_thread`; cancelling its awaiting coroutine does not stop the underlying worker. The video temporary-directory path can begin cleanup while an ffmpeg worker is still running. The upload setting named `max_concurrent_uploads=3` is actually a per-IP recent-event threshold over 10 seconds, with a separate 60-events-per-minute cap; it is not an in-flight or global media-work limit.
 
-**Current planning handoff — pre-flight phase opened (2026-12-12):** the separate [Installation Guide](./3.installation/ODYSSEUS-INSTALLATION-GUIDE.md) now defines a read-only pre-flight work package PF-00 through PF-09 in §8. PF-00 documentation/authority reconciliation is PASS; PF-01 through PF-06 require fresh host or source evidence; PF-07 remains blocked by the ChromaDB 1.5.9 image prohibition unless the selected initial profile formally excludes Chroma; PF-08 is a proposed, unapproved feature profile; PF-09 remains blocked until Phase 1.4 closes and the user separately approves the exact installation plan. No host inspection has yet been represented as executed. No image pull, build, clone, directory/file creation, service/resource creation or host modification is authorized. The next action is a narrowly scoped, read-only Steam Deck inspection for PF-01 through PF-05; preserve unrelated protected projects and redact secrets. The proposed feature/admission matrix and cross-path resource-lifecycle contract remain unapproved. Do not select numeric concurrency, queue, byte or memory limits until the exact image/runtime and representative workloads can be measured. Gate 7 must not begin until Gate 6 formally closes. See audit v3.49 §§12 and 18.11–18.17 and installation guide §§6.5–6.8.
+**Current implementation handoff — staged installation authorized (2026-12-16):** the separate [Installation Guide](./3.installation/ODYSSEUS-INSTALLATION-GUIDE.md) now defines a read-only pre-flight work package PF-00 through PF-09 in §8. PF-00 documentation/authority reconciliation is PASS; PF-01 through PF-06 require fresh host or source evidence; PF-07 remains blocked by the ChromaDB 1.5.9 image prohibition unless the selected initial profile formally excludes Chroma; PF-08 is a proposed, unapproved feature profile; PF-09 authorization is granted; unresolved technical gates still constrain the initial profile. No host inspection has yet been represented as executed. Scoped Odysseus project/image/container/network/volume creation and manual deployment actions are authorized when justified by the selected profile. Host firewall/DNS/routing/kernel/systemd changes, privileged mode, broad host mounts, boot autostart and changes to protected services remain outside scope. The next action is to reconcile the active upstream source/build baseline and define the smallest useful restricted core-app profile. Preserve unrelated protected projects and redact secrets. The proposed feature/admission matrix and cross-path resource-lifecycle contract remain unapproved. Do not select numeric concurrency, queue, byte or memory limits until the exact image/runtime and representative workloads can be measured. Gate 7 must not begin until Gate 6 formally closes. See audit v3.50 §§12 and 18.6, 18.17–18.18 and installation guide §§6.5–6.8.
 
 ### Mandatory continuity protocol
 
@@ -302,13 +302,13 @@ Stage D remains **PARTIAL overall**: `podman unshare stat/find` confirmed direct
 
 ---
 
-## 5. Installation — future phase only
+## 5. Installation — authorized staged implementation
 
-**NOT AUTHORIZED.** The installation guide is a separate planning document, not part of the active audit and not an executable installation procedure.
+**AUTHORIZED — STAGED IMPLEMENTATION.** The installation guide is separate from the audit and records deployment decisions, scoped implementation stages and actual installation results.
 
 [Odysseus — Future Installation & Deployment Guide](./3.installation/ODYSSEUS-INSTALLATION-GUIDE.md)
 
-It records the durable /home/deck/odysseus-box/ project layout, SteamOS-update resilience requirements, security constraints inherited from Phase 1.4, recovery requirements and future approval gates. It must remain consistent with the audit and the shared Deck baseline.
+It records the durable /home/deck/odysseus-box/ project layout, SteamOS-update resilience requirements, security constraints inherited from Phase 1.4, recovery requirements and staged deployment procedure. It must remain consistent with the audit and the shared Deck baseline.
 
 **Distrobox reminder:** if Distrobox is selected for a project environment, keep that project's deployment rooted under /home/deck/<project-name>/ and use a dedicated HOME beneath that root. This is not permission to expose the whole host home or to treat Distrobox as a hardened sandbox.
 
