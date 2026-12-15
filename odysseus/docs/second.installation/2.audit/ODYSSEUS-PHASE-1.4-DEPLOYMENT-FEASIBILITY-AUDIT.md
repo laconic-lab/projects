@@ -2,9 +2,9 @@
 
 > **Canonical living audit · Second rebuild · ChatGPT continuity handoff**
 >
-> **Document ID:** ODYSSEUS-PHASE-1.4-AUDIT  
-> **Version:** 3.49  
-> **Record date:** 2026-12-06  
+> **Version:** 3.50  
+> **Record date:** 2026-12-16  
+> **Status:** ACTIVE — IMPLEMENTATION AUTHORIZED WITH GATED EXECUTION; user authorization recorded in §18.6 (2026-12-16)  
 > **Status:** ACTIVE — AUDIT ONLY / INSTALLATION NOT YET AUTHORIZED; conditional authorization rule recorded in §18.6  
 > **Canonical path:** `odysseus/docs/second.installation/2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md`
 
@@ -30,7 +30,7 @@ This is the authoritative, cumulative technical record for **Audit 2 / Phase 1.4
    - where it runs (SteamOS host, disposable container, application container, or client);
    - the risk, side effects, cleanup and approval boundary.
 6. Diagnosis precedes modification. Read-only inspection is the default.
-7. Obtain explicit approval before creating or changing host/container resources, downloading images, installing packages, changing networks, mounts, services, firewall rules, cgroups or persistent configuration.
+   7. The user's explicit authorization dated 2026-12-16 covers necessary Odysseus installation and deployment actions within the approved direct-rootless-Podman project scope. Do not request repeated approval for routine, scoped implementation steps. Obtain fresh approval before any material scope expansion, destructive action outside Odysseus-owned resources, modification of protected projects/services, host firewall/DNS/routing/kernel/systemd changes, privileged/device access, or any action with collateral impact beyond the approved deployment.
 8. After **every completed test**, update this canonical document immediately, including the exact command actually executed, relevant output, exit status, interpretation and cleanup. Do not move to another test first.
 9. After every **five completed tests**, perform a consistency review and preserve an unchanged, versioned archive snapshot of the canonical document. Do not wait for a new chat.
 10. Also preserve a snapshot before a major architecture/security decision, material restructuring, or a change that would make the previous state difficult to reconstruct.
@@ -1496,7 +1496,7 @@ The selected upstream's current Dockerfile and entrypoint blob SHAs match the ea
 
 **RESOLVED for Phase 1.4 source authority.** The user chose the maintained upstream and the exact commit is now recorded. The historical discrepancy in Phase 1.3 remains documented as history, not as an unresolved user-intent question. No build, dependency download, image pull, container, volume, package, service or host change was performed.
 
-**Next dependency:** finish the DR-02 deployment contract and threat-boundary review against the selected commit. SRC-02–SRC-10 have been revalidated as source findings, but they are not runtime proofs. The key remaining design gates are a fixed non-root startup/bootstrap path, a consistent private data/database layout, explicit removal or external denial of shell/Cookbook/custom-MCP execution paths, and a reproducible build-input contract. These are read-only design/source-review tasks; they do not authorize building or running the application.
+**Next dependency:** proceed with the active upstream source/build reconciliation recorded in the installation guide, then define the smallest useful restricted core-app profile. The historical pin is 236 commits behind the active `dev` head reviewed 2026-12-12; do not silently substitute either revision. Gate 6 remains OPEN because the stock image's writable-path contract, Chroma release block and cross-path temporary-work admission contract remain unresolved. Gate 7 remains unaccepted. Installation is authorized, but only components whose own prerequisites are satisfied may be deployed. Keep ChromaDB 1.5.9 blocked; do not pull/run it.
 
 ### SRC-02–SRC-10 — revalidation against the user-confirmed source pin (2026-11-08)
 
@@ -2543,7 +2543,7 @@ PASS: container ID absent
 
 ## 12. Remaining audit gates — ordered dependency plan
 
-The next test must be the earliest safe, useful, unclosed dependency. Do not skip ahead to application installation.
+The next action must be the earliest safe, useful, unclosed dependency. Installation is explicitly authorized as of 2026-12-16, but unresolved dependencies still constrain which components and capabilities may be deployed. A restricted core-app installation may proceed when its own prerequisites are satisfied; do not enable a feature whose security, storage, network or lifecycle boundary remains unproven.
 
 | Order | Gate / test family | Required evidence | Current status |
 |---:|---|---|---|
@@ -2580,7 +2580,7 @@ flowchart TD
     J --> K[Manual lifecycle + recovery]
     K --> L[Final negative and positive acceptance tests]
     L --> M{Architecture decision}
-    M -->|Pass| N[Prepare installation plan; request separate approval]
+    M -->|Pass| N[Proceed with authorized staged installation and post-install acceptance]
     M -->|Revise| O[Update architecture and retest changed boundary]
     M -->|Fail| P[Stop and document infeasibility]
 ```
@@ -2824,7 +2824,7 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Canonical version:** 3.47. The latest unchanged checkpoint archive is v3.20, preserved under `archive/2026-11-08/`. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
 
-**Audit status:** ACTIVE — audit only. **Installation remains NOT AUTHORIZED.** The user's conditional rule in §18.6 remains controlling. Actual installation still requires separate approval of the exact plan.
+**Audit status:** ACTIVE — staged implementation authorized by the user's explicit decision on 2026-12-16. Gate statuses remain evidence-based and unchanged unless new tests justify a transition.
 
 **Phase 1.4 source pin:** `odysseus-dev/odysseus@1c1509094963f9eb9445928d57f2856296057cf4`. SRC-01 is resolved; SRC-02–SRC-10 remain source findings at that pin. No build is authorized.
 
@@ -4505,21 +4505,19 @@ PASS: exact named volume is absent
 
 VOL-05-MAP-G exact cleanup is complete — PASS. The exact container ID/name and stopped state were verified before removal; the exact named volume was inspected; `podman rm` and `podman volume rm` removed only those two resources. Independent `podman container exists` and `podman volume exists` checks each returned exit code 1, confirming absence. Stage D remains PARTIAL overall: the `podman unshare` view confirmed directory/file ownership and modes, but ordinary host `ls -lan` was denied. Cleanup does not upgrade that result. Runtime-test accounting remains **1/5 since the unchanged v3.20 archive checkpoint**. **Next gate: Gate 6 — candidate mount allowlist**, beginning with read-only reconciliation of the DR-02 storage contract and mount-specific access requirements. Installation remains **NOT AUTHORIZED**.
 
-### 18.6 Explicitly not authorized
+### 18.6 Installation authorization — user decision supersedes prior conditional rule (2026-12-16)
 
-**Conditional installation-authorization rule (user-directed):** The current status remains **NOT AUTHORIZED**. Once every required container/runtime test, source/build gate, security-boundary test, lifecycle/recovery test and final security-acceptance criterion in §12 has an evidence-backed GREEN/PASS disposition, and the complete audit has been reconciled with no unresolved blocker or scoped failure that invalidates the selected architecture, update the status to **INSTALLATION: AUTHORIZED**. This is a status transition only; it does not itself execute installation or authorize unrelated host changes. If any required gate is failed, partial, inconclusive, blocked or untested, installation remains NOT AUTHORIZED. The user explicitly requested this conditional rule; it must not be applied prematurely after an isolated successful probe.
+**Explicit user authorization:** The user stated: “from now installation is authorized if needed”. This decision supersedes the earlier conditional authorization rule recorded in the historical version of this section. Effective 2026-12-16, installation and the necessary scoped deployment actions are **AUTHORIZED**. No further approval is required for routine implementation steps that remain within the Odysseus direct-rootless-Podman deployment scope.
 
+**Authorization boundaries:**
 
-- Installing Odysseus, LXC, LXD, Incus or additional packages.
-- Downloading images or source dependencies.
-- Creating a permanent Odysseus network, container, directory or service.
-- Repeating UID-04 without a documented changed condition or materially revised ownership/mount strategy.
-- Starting/stopping protected projects or LocalAI.
-- Provider API calls or credential access.
-- MCP, SSH, shell/Python execution by the Agent.
-- Host firewall, DNS, routing, cgroup, systemd or kernel changes.
-- Boot autostart, background tasks or persistent services.
+- Authorization covers the necessary Odysseus project directory, rootless Podman image pulls/builds where justified, Odysseus-owned named volumes/networks/containers, scoped configuration and manual lifecycle operations, plus bounded verification and rollback.
+- It does not authorize privileged containers, broad host mounts, host Podman socket access, device access, host firewall/DNS/routing/kernel/systemd changes, boot autostart, provider credential access, or modifications to protected services/projects. Those remain excluded unless separately justified and explicitly approved.
+- It does not convert any failed, partial, inconclusive, blocked or untested gate into PASS. Each unresolved gate continues to constrain the features and architecture that may safely be deployed.
+- Prefer a restricted core application profile with high-authority Agent features disabled or removed over delaying all useful installation for capabilities that are not required for initial operation. Do not enable shell/Python/MCP/Cookbook or other high-authority surfaces until their controls are implemented and tested.
+- If a required step would materially expand the approved scope or affect protected resources, stop and request a focused decision. Do not interpret this authorization as permission for unrelated host changes.
 
+**Current disposition:** INSTALLATION AUTHORIZED — STAGED IMPLEMENTATION. Gate 6 remains OPEN; Gate 7 remains blocked/not accepted; ChromaDB 1.5.9 remains BLOCKED — DO NOT PULL OR RUN. The source/build baseline also requires reconciliation because the active upstream `dev` head reviewed on 2026-12-12 is 236 commits ahead of the historical Phase 1.4 pin. These are technical blockers for the affected design/features, not a reason to ignore the user's authorization or to claim the gates passed.
 ### 18.7 New ChatGPT session opening instruction
 
 The first assistant action in a new conversation should be:
@@ -6088,12 +6086,30 @@ The expanded inventory shows that one undifferentiated “media semaphore” is 
 
 ---
 
+### 18.18 User authorization and transition to staged implementation (2026-12-16)
+
+The user explicitly changed the project authorization: “from now installation is authorized if needed”. This supersedes the prior conditional rule in §18.6 that required all gates to be GREEN/PASS before installation authorization.
+
+**Authorization status: INSTALLATION AUTHORIZED — STAGED IMPLEMENTATION.**
+
+The authorization covers necessary Odysseus deployment work within the existing direct rootless Podman architecture and project scope. It includes creating the dedicated project directory, pulling/building reviewed images, creating Odysseus-owned named volumes and internal networks, creating/running the application container, applying scoped configuration, and performing bounded verification/rollback. Routine steps within this scope do not require repeated approval.
+
+The authorization does not approve unrelated host changes, privileged containers, broad host mounts, Podman socket access, device access, host firewall/DNS/routing/kernel/systemd changes, boot autostart, changes to protected services/projects, or provider credential/API operations. Any material expansion beyond the deployment scope requires a focused decision.
+
+**Gate integrity:** Authorization is not acceptance. Existing gate statuses remain unchanged until supported by new evidence. Gate 6 remains OPEN; Gate 7 remains blocked/not accepted; ChromaDB 1.5.9 remains BLOCKED — DO NOT PULL OR RUN. The historical source pin remains unresolved against the active upstream `dev` head reviewed on 2026-12-12 (236 commits ahead). The stock upstream image's writable-path contract, Bubblewrap containment dependency, inherited Agent subprocess networking, and build reproducibility gaps must be addressed in the selected initial profile.
+
+**Implementation strategy:** prefer a restricted core application with high-authority Agent features disabled or removed, then add capabilities only after their security and lifecycle boundaries are implemented and verified. Do not delay a useful core installation solely for optional capabilities that remain excluded. Do not describe a source-only or disposable-probe result as actual application acceptance.
+
+**Immediate next action:** reconcile the source baseline and derive the exact minimal core-app build/runtime contract. Then perform the first authorized image/build and runtime stages with immutable inputs, scoped resources, manual lifecycle, and a tested rollback path. No protected Deck services are in scope.
+
+---
 ## 19. Change log
 
 Entries are ordered by version, newest first. Each row records one canonical-document revision; runtime-test results are distinguished from read-only reviews and documentation-only changes in the entry text.
 
 | Version | Date | Change |
 |---|---|---|
+| 3.50 | 2026-12-16 | Superseded the historical conditional installation-authorization rule with the user's explicit authorization for staged Odysseus implementation. Defined scope boundaries, preserved unresolved gate statuses, and changed the next action to source-baseline reconciliation and a restricted core-app deployment contract. No technical gate was marked PASS by authorization alone. |
 | 3.49 | 2026-12-06 | Added §18.17 targeted pinned-source inventory of additional temporary producers and distinct resource classes: local STT, scheduled email PDF attachment extraction, memory import, writing-style document extraction, LibreOffice conversion, PDF form render/export, persistent compose staging, optional GFPGAN model cache, browser subprocess output spooling, and detached shell/Cookbook artifacts. Distinguished ephemeral `/tmp` work from in-memory uploads/decoding, persistent caches/staging and operational logs; recorded response-background-cleanup and worker-lifetime reservation requirements. Defined the next Gate 6 task as an enabled-feature admission matrix and reservation/lifecycle interface, without selecting numeric limits. Kept Chroma 1.5.9 blocked, `/tmp` 256 MiB provisional, Gate 6 OPEN, Gate 7 blocked, runtime counter 3/5 and installation NOT AUTHORIZED. Read-only source review only; no runtime test or host/resource change. |
 | 3.48 | 2026-12-06 | Added §18.16 to complete the targeted pinned-source Agent dispatch/worker trace. Confirmed tool blocks are sequential within one stream, detached runs are keyed/replaced per session and may coexist across sessions, and cancellation of an asyncio task does not terminate blocking `asyncio.to_thread` work. Clarified video temporary-directory cleanup can race an outstanding ffmpeg worker; PDF worker cleanup remains tied to worker completion. Corrected upload admission semantics: the setting named `max_concurrent_uploads=3` counts per-IP events in a 10-second window, with a separate 60-per-minute event cap; it is not an in-flight or global media-work limit. Defined the required process-wide workload, bounded queue, per-operation/aggregate storage, cancellation and ENOSPC contract without selecting unsupported numeric capacity. Rechecked official Chroma releases: 1.5.9 remains latest stable; 1.5.10.dev326 is a development prerelease; no fixed stable candidate accepted. Kept `/tmp` 256 MiB provisional, Chroma 1.5.9 BLOCKED — DO NOT PULL OR RUN, Gate 6 OPEN, Gate 7 blocked, runtime counter 3/5 and installation NOT AUTHORIZED. Read-only source/public-release review only; no runtime test or host/resource change. |
 | 3.47 | 2026-11-24 | Added §18.15 pinned-source review of detached-run concurrency, chat integration, media tool dispatch, media-ingress limits, upload rate configuration and temporary-storage exhaustion behavior. Found only per-session run replacement and per-IP upload concurrency in the reviewed paths; no enforceable process-wide media semaphore or aggregate tmpfs budget was identified. Recorded cancellation/worker-lifetime and ENOSPC handling gaps, required an externally enforced global workload envelope, and scoped completeness limits because the full 1.8 MB agent loop and third-party internals were not exhaustively traced. Kept `/tmp` 256 MiB provisional, Chroma 1.5.9 blocked, Gate 6 OPEN, runtime counter 3/5, and installation NOT AUTHORIZED. Read-only source review only; no runtime test or host/resource change. |
