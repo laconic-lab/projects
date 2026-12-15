@@ -5,7 +5,6 @@
 > **Version:** 3.50  
 > **Record date:** 2026-12-16  
 > **Status:** ACTIVE — IMPLEMENTATION AUTHORIZED WITH GATED EXECUTION; user authorization recorded in §18.6 (2026-12-16)  
-> **Status:** ACTIVE — AUDIT ONLY / INSTALLATION NOT YET AUTHORIZED; conditional authorization rule recorded in §18.6  
 > **Canonical path:** `odysseus/docs/second.installation/2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md`
 
 ---
@@ -2822,11 +2821,11 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Project:** Odysseus second rebuild — Audit 2 / Phase 1.4 deployment feasibility.
 
-**Canonical version:** 3.47. The latest unchanged checkpoint archive is v3.20, preserved under `archive/2026-11-08/`. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
+**Canonical version:** 3.50. The latest unchanged checkpoint archive is v3.20, preserved under `archive/2026-11-08/`. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
 
 **Audit status:** ACTIVE — staged implementation authorized by the user's explicit decision on 2026-12-16. Gate statuses remain evidence-based and unchanged unless new tests justify a transition.
 
-**Phase 1.4 source pin:** `odysseus-dev/odysseus@1c1509094963f9eb9445928d57f2856296057cf4`. SRC-01 is resolved; SRC-02–SRC-10 remain source findings at that pin. No build is authorized.
+**Source baseline:** the historical Phase 1.4 pin is `odysseus-dev/odysseus@1c1509094963f9eb9445928d57f2856296057cf4`; it is not re-approved for a future build. The active `dev` head reviewed 2026-12-12 is `57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16`, 236 commits ahead. The selected build baseline must be reconciled before pulling/building.
 
 **Latest functional runtime test — MOUNT-02-RO-04:** PASS. As UID/GID 0:0 with all five inspected capability sets zero, a single exclusive file-creation attempt under `/app` returned `EROFS`. `/app` was owned by 0:0 mode 1755, so owner DAC write/execute permission was present. The marker remained absent. The exact probe was stopped and verified exited; SIGTERM timed out after five seconds and Podman escalated to SIGKILL. Functional runtime-test count is **3/5 since v3.20**.
 
@@ -2838,7 +2837,7 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Temporary-filesystem policy (§18.11):** `/tmp` is bounded writable tmpfs, `mode=1777`, `rw,nosuid,nodev,noexec,size=256MiB`; `/var/tmp` receives no writable access and remains covered by the read-only root (explicitly prevent an automatic writable tmpfs override); `/dev/shm` remains bounded writable tmpfs with `rw,nosuid,nodev,noexec,size=65536000` bytes. The `/tmp` cap is a design ceiling, not proof of safe memory usage; Gate 7 must include tmpfs usage in the enforced memory budget. Actual image/runtime compatibility and `noexec` enforcement remain to be validated before installation. No direct app-source `/var/tmp` or `/dev/shm` use was found, and third-party dependency tracing is incomplete.
 
-**Next dependency:** continue read-only Gate 6 work on the temporary-filesystem workload contract. §18.15 now shows that the run manager serializes/replaces work only within a single session; distinct sessions can have independent detached runs, media tools use `asyncio.to_thread` for selected blocking work, and the upload-concurrency setting is per-IP rather than a global media-work budget. No enforceable process-wide PDF/video concurrency limit or tmpfs byte budget was identified in the reviewed paths. Define a bounded per-process workload policy and full-tmpfs failure contract; continue the fixed stable Chroma release review in parallel. Keep Chroma 1.5.9 blocked; do not pull/run it. Gate 6 remains OPEN. No image pull, resource creation, build or installation is authorized.
+**Next dependency:** reconcile the active upstream source/build baseline and define the smallest useful restricted core-app profile. The historical pin is 236 commits behind the active `dev` head reviewed 2026-12-12; do not silently substitute either revision. Gate 6 remains OPEN because the stock image's writable-path contract, Chroma release block and cross-path temporary-work admission contract remain unresolved. Gate 7 remains unaccepted. Installation is authorized, but only components whose own prerequisites are satisfied may be deployed. Keep ChromaDB 1.5.9 blocked; do not pull/run it.
 ### 18.1 What is already established
 
 1. Default rootless mapping places container root on host UID 1000; do not accept it as the preferred boundary.
