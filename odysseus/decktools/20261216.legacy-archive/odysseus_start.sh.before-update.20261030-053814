@@ -20,93 +20,65 @@ host_podman() {
     distrobox-host-exec podman "$@"
 }
 
-# Verify that a PID is the expected, non-zombie Odysseus process.
-is_odysseus_pid() {
-    local pid="$1"
-    local stat_line
-    local state
-    local cmdline
-
-    [[ "$pid" =~ ^[0-9]+$ ]] || return 1
-    [[ -r "/proc/$pid/stat" && -r "/proc/$pid/cmdline" ]] || return 1
-
-    stat_line="$(<"/proc/$pid/stat")" || return 1
-    state="${stat_line##*) }"
-    state="${state%% *}"
-    [[ "$state" != "Z" && "$state" != "X" ]] || return 1
-
-    cmdline="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)" || return 1
-
-    [[ "$cmdline" == *"$PROJECT_DIR/.venv/bin/python -m uvicorn app:app"* ]]
-}
-
 echo "===== ODYSSEUS START ====="
 
-# Check the recorded PID first.
+# Prevent a duplicate launch if the recorded process is still alive.
 if [[ -f "$PID_FILE" ]]; then
     OLD_PID="$(cat "$PID_FILE")"
 
-    if is_odysseus_pid "$OLD_PID"; then
-        echo "Odysseus is already running (PID $OLD_PID)."
-        exit 0
+    if [[ "$OLD_PID" =~ ^[0-9]+$ ]] && kill -0 "$OLD_PID" 2>/dev/null; then
+        if tr '\0' ' ' < "/proc/$OLD_PID/cmdline" 2>/dev/null |
+            grep -Fq '.venv/bin/python -m uvicorn app:app'; then
+            echo "Odysseus is already running (PID $OLD_PID)."
+            exit 0
+        fi
     fi
 
     echo "Removing stale or invalid PID file."
     rm -f "$PID_FILE"
 fi
 
-# Detect an existing instance even if it has no PID file.
-for PROC_DIR in /proc/[0-9]*; do
-    [[ -r "$PROC_DIR/cmdline" ]] || continue
-    PROC_PID="${PROC_DIR##*/}"
+# Also detect an untracked instance before starting anything.
+if pgrep -af '.venv/bin/python -m uvicorn app:app' >/dev/null; then
+    echo "An existing Uvicorn instance was detected."
+    echo "Refusing to start a duplicate. Inspect processes first."
+    exit 1
+fi
 
-    if is_odysseus_pid "$PROC_PID"; then
-        echo "Existing Odysseus process detected (PID $PROC_PID)."
-        echo "Refusing to start a duplicate."
-        exit 1
+# Check ChromaDB before deciding whether to start it.
+if host_podman container exists "$CHROMA_NAME"; then
+    CHROMA_RUNNING="$(host_podman inspect "$CHROMA_NAME" \
+        --format '{{.State.Running}}')"
+
+    if [[ "$CHROMA_RUNNING" != "true" ]]; then
+        echo "Starting existing ChromaDB container..."
+        host_podman start "$CHROMA_NAME" >/dev/null
+        touch "$CHROMA_MARKER"
+    else
+        echo "ChromaDB is already running; ownership remains unchanged."
     fi
-done
-
-# Check the dedicated ChromaDB container.
-if ! host_podman container exists "$CHROMA_NAME"; then
+else
     echo "ERROR: Dedicated ChromaDB container was not found."
     exit 1
 fi
 
-CHROMA_RUNNING="$(host_podman inspect "$CHROMA_NAME" \
-    --format '{{.State.Running}}')"
-
-if [[ "$CHROMA_RUNNING" != "true" ]]; then
-    echo "Starting existing ChromaDB container..."
-    host_podman start "$CHROMA_NAME" >/dev/null
-    touch "$CHROMA_MARKER"
-else
-    echo "ChromaDB is already running; ownership remains unchanged."
-fi
-
 # Wait up to 30 seconds for ChromaDB.
 echo "Waiting for ChromaDB health..."
-CHROMA_READY=false
-
 for _ in $(seq 1 30); do
     if curl -fsS --max-time 2 "$CHROMA_HEALTH_URL" >/dev/null; then
-        CHROMA_READY=true
+        echo "ChromaDB is healthy."
         break
     fi
     sleep 1
 done
 
-if [[ "$CHROMA_READY" != "true" ]]; then
+if ! curl -fsS --max-time 3 "$CHROMA_HEALTH_URL" >/dev/null; then
     echo "ERROR: ChromaDB did not become healthy."
-    echo "If this script started it, the ownership marker is retained."
     exit 1
 fi
 
-echo "ChromaDB is healthy."
-
-# Launch Odysseus detached from the terminal.
+# Launch the application detached from the terminal.
 echo "Starting Odysseus in the background..."
-
 nohup "$PROJECT_DIR/.venv/bin/python" -m uvicorn app:app \
     --host 0.0.0.0 --port 7011 \
     >> "$LOG_FILE" 2>&1 </dev/null &
@@ -114,7 +86,23 @@ nohup "$PROJECT_DIR/.venv/bin/python" -m uvicorn app:app \
 APP_PID=$!
 echo "$APP_PID" > "$PID_FILE"
 
-# Gracefully clean up only the process launched by this script.
+# Confirm that a PID belongs to the expected, non-zombie Odysseus process.
+is_odysseus_pid() {
+    local pid="$1"
+    local state
+    local cmdline
+
+    [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+    [[ -r "/proc/$pid/stat" && -r "/proc/$pid/cmdline" ]] || return 1
+
+    state="$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null)" || return 1
+    [[ "$state" != "Z" && "$state" != "X" ]] || return 1
+
+    cmdline="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)" || return 1
+    [[ "$cmdline" == *"$PROJECT_DIR/.venv/bin/python -m uvicorn app:app"* ]]
+}
+
+# Gracefully terminate only the process launched by this script.
 cleanup_failed_start() {
     echo "Attempting graceful cleanup of failed startup..."
 
@@ -122,14 +110,14 @@ cleanup_failed_start() {
         kill -TERM "$APP_PID" 2>/dev/null || true
 
         for _ in $(seq 1 10); do
-            if ! is_odysseus_pid "$APP_PID"; then
+            if ! kill -0 "$APP_PID" 2>/dev/null; then
                 break
             fi
             sleep 1
         done
 
-        if is_odysseus_pid "$APP_PID"; then
-            echo "WARNING: Process remains active after 10 seconds."
+        if kill -0 "$APP_PID" 2>/dev/null; then
+            echo "WARNING: Process is still present after 10 seconds."
             echo "PID file retained for manual inspection: $PID_FILE"
             return 1
         fi
@@ -137,26 +125,21 @@ cleanup_failed_start() {
         echo "Process identity no longer matches; no signal sent."
     fi
 
-    if [[ -f "$PID_FILE" ]] &&
-       [[ "$(cat "$PID_FILE")" == "$APP_PID" ]]; then
+    if [[ -f "$PID_FILE" ]] && [[ "$(cat "$PID_FILE")" == "$APP_PID" ]]; then
         rm -f "$PID_FILE"
     fi
 
     echo "Failed-start cleanup completed."
 }
 
-# Wait up to 30 seconds for the application.
+# Wait up to 30 seconds for the HTTP endpoint.
 echo "Waiting for Odysseus HTTP response..."
-
 for _ in $(seq 1 30); do
-    if ! is_odysseus_pid "$APP_PID"; then
-        echo "ERROR: Odysseus process exited or failed identity verification."
-
-        if [[ -f "$PID_FILE" ]] &&
-           [[ "$(cat "$PID_FILE")" == "$APP_PID" ]]; then
+    if ! kill -0 "$APP_PID" 2>/dev/null; then
+        echo "ERROR: Odysseus process exited during startup."
+        if [[ -f "$PID_FILE" ]] && [[ "$(cat "$PID_FILE")" == "$APP_PID" ]]; then
             rm -f "$PID_FILE"
         fi
-
         exit 1
     fi
 
@@ -165,7 +148,7 @@ for _ in $(seq 1 30); do
 
     if [[ "$HTTP_CODE" =~ ^[23][0-9][0-9]$ ]]; then
         if ! is_odysseus_pid "$APP_PID"; then
-            echo "ERROR: HTTP responded, but PID verification failed."
+            echo "ERROR: HTTP responded, but the recorded PID failed identity verification."
             cleanup_failed_start || true
             exit 1
         fi
