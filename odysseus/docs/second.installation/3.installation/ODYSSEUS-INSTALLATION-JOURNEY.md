@@ -1,7 +1,7 @@
 # Odysseus — Installation Journey
 
 **Scope:** Chronological record of the second rebuild's installation workstream.  
-**Current state:** Stage 1 core UI/auth container is running at `127.0.0.1:7011`. The named-network attachment and `Internal=true` property are verified; MOUNT-02 audit probe container and orphaned volume have been removed. Stage 1 remains partially accepted pending authenticated application and remaining security/recovery checks.  
+**Current state:** Stage 1 core UI/auth container is running at `127.0.0.1:7011`. Liveness and authenticated core readiness have passed; first administrator login/password change and removal of the one-time password file are confirmed. Mint browser access over an SSH tunnel has also been tested successfully. The named-network attachment and `Internal=true` property are verified; MOUNT-02 audit probe container and orphaned volume have been removed. Stage 1 remains partially accepted pending remaining security/recovery checks.  
 **Last updated:** 2026-12-16
 
 This document is the chronological installation record and the command ledger for Stage 1. It records the exact host commands used, observed outputs, decisions, failures, corrections and outcomes. It is not the authoritative deployment design or security-gate ledger.
@@ -24,18 +24,22 @@ This document is the chronological installation record and the command ledger fo
 | 2026-12-16 | Stage 1 resources prepared | The project root `/home/deck/odysseus-box`, its protected environment file, named volume `odysseus-data` and internal network `odysseus-internal` were created. Preserve these exact resources; do not broadly prune or recreate them. |
 | 2026-12-16 | First Stage 1 installer attempt blocked | The first installer reached `podman create` and failed with exit status 125 because Podman rejected `uid=1000` in the `--tmpfs` options. No application container was created or started. The project root, protected environment file, volume and network remain and must be preserved. |
 | 2026-12-16 | Corrected Stage 1 installer executed | The revised script passed the user's `bash -n` check (no syntax error was reported) and ran successfully. It reused the verified project root, volume and internal network, created and started `odysseus-box`, passed its health, identity, MAP-F, capability, no-new-privileges, read-only-root, mount-flag, cgroup, tested TCP-egress, loopback-listener and restart-persistence checks, and printed `PASS: restricted core UI/auth container running at http://127.0.0.1:7011/`. The report's `NETWORK=bridge` field was subsequently reconciled with direct inspection: the container is attached to `odysseus-internal`, whose `Internal=true` property was confirmed. |\n| 2026-12-16 | Obsolete MOUNT-02 audit probe retired | Removed the exact container `odysseus-mount02-probe-20261109`; verified its only volume mount was `odysseus-mount02-data-20261109`, `MountCount=0`, and no containers referenced it. Removed that exact volume; a subsequent `podman volume inspect` returned `[]` and `Error: no such volume`. No broad prune was used and the Stage 1 container/resources were preserved. |
+| 2026-12-16 | Stage 1 application liveness and readiness verified | `GET /api/health` returned HTTP 200 with `status=healthy`. In the authenticated browser session, `GET /api/ready` returned `ready=true`; database, data directory and local-first checks passed. The optional tool index reported `state=idle`, `ready=false`, `critical=false`; it does not block core readiness. Reported application version: `1.0.4-dev.s1`. The initial administrator login and password change succeeded, and `/app/data/.initial_admin_password` was subsequently verified absent. ChromaDB connection warnings remain expected because ChromaDB is excluded from Stage 1. |
+| 2026-12-16 | Linux Mint browser access verified through SSH forwarding | The SSH tunnel was ultimately started directly from the Linux Mint host (not from a nested SSH session on the Deck). Mint listens on `127.0.0.1:17011` and forwards to Deck loopback `127.0.0.1:7011`. `ss` confirmed the local SSH listener; `curl` returned HTTP 302 with `Location: /login`, and the Odysseus login page was opened successfully in the Mint browser. Port `17011` is only a client-side forwarding port; the Odysseus container binding remains unchanged. |
+| 2026-12-16 | Permanent LAN access identified as future design work | The user wants Mint and Windows clients to access Odysseus without per-client SSH tunnels. The preferred direction discussed is LAN-only access through a dedicated HTTPS reverse proxy, with Pi-hole DNS resolving a stable hostname to the Deck. This is a proposal only: no proxy, DNS record, firewall rule, certificate or LAN-facing port has been configured or authorized in this installation step. Preserve the current loopback-only application binding and internal Podman network until the access design and security boundary are reviewed and approved. |
 
 ## Current handoff
 
-**Stage 1 status:** **CORE UI/AUTH RUNNING — NETWORK ATTACHMENT VERIFIED; APPLICATION ACCEPTANCE PARTIAL.**
+**Stage 1 status:** **CORE UI/AUTH RUNNING — LIVENESS AND CORE READINESS PASS; APPLICATION/SECURITY ACCEPTANCE PARTIAL.**
 
 - Container: `odysseus-box`; local UI: `http://127.0.0.1:7011/`.
 - Persistent volume: `odysseus-data` (preserve); internal network: `odysseus-internal` (preserve).
 - Installer checks passed for health, identity/MAP-F, zero effective capabilities, no-new-privileges, read-only root, mount flags, cgroup ceilings, the tested TCP connection to `1.1.1.1:443`, loopback-only publication and data persistence across restart.
 - Direct inspection confirmed the container is attached to `odysseus-internal`; `podman network inspect` confirmed `Internal=true` and driver `bridge`. The reported `NetworkMode=bridge` is the network-mode label and does not mean the container is attached to the default Podman bridge.
-- This resolves the attachment ambiguity, but does not constitute a complete egress assessment. Authenticated first login/readiness, one-time password-file removal, Agent shell/Python fail-closed behavior, MCP state, backup/restore and exact rollback remain pending.
+- This resolves the attachment ambiguity, but does not constitute a complete egress assessment. `/api/health` returned HTTP 200 (`status=healthy`). Authenticated `/api/ready` returned `ready=true`; database, data directory and local-first checks passed. The optional tool index is idle and non-critical (`critical=false`). First administrator login/password change succeeded, and `/app/data/.initial_admin_password` was verified absent. Agent shell/Python fail-closed behavior, MCP state, backup/restore and exact rollback remain pending.
 - Obsolete audit resources `odysseus-mount02-probe-20261109` and `odysseus-mount02-data-20261109` were removed and their absence verified. No broad prune was used.
-- ChromaDB 1.5.9 and SearXNG remain excluded. No provider credentials, LocalAI route, MCP servers, host mounts or autonomous shell/Python execution are admitted.
+- ChromaDB 1.5.9 and SearXNG remain excluded. ChromaDB connection warnings are therefore expected; vector RAG/memory are not part of this Stage 1 readiness result. No provider credentials, LocalAI route, MCP servers, host mounts or autonomous shell/Python execution are admitted.
+- Mint access was verified using an SSH tunnel started on Mint: `127.0.0.1:17011` → Deck `127.0.0.1:7011`. This is a client-side forwarding port, not a change to the Odysseus host binding. Keep the current loopback-only publication. A permanent LAN-only entry point for Mint and Windows (proposed HTTPS reverse proxy plus Pi-hole DNS) is future design work only; it has not been implemented. Do not expose port `7011` directly or change Podman networking as part of this proposal.
 
 The canonical Phase 1.4 audit remains authoritative for Gate 6/Gate 7 status and all technical blockers. The installation guide remains authoritative for the approved deployment design and procedures.
 
@@ -116,6 +120,52 @@ podman start odysseus-box
 ```
 
 The installer itself performed a stop/start cycle and verified that the application health endpoint returned and a test marker in `/app/data` survived the restart. These commands are also the documented manual lifecycle controls; no autostart was configured.
+
+---
+
+### 5. Application acceptance probes and Mint SSH access
+
+The unauthenticated liveness endpoint was checked from the Deck host:
+
+```bash
+curl --max-time 5 -sS -i http://127.0.0.1:7011/api/health
+```
+
+Observed: HTTP 200 and JSON `{"status":"healthy",...}`.
+
+Core readiness was checked from the already authenticated Odysseus browser session by opening `http://127.0.0.1:7011/api/ready`. Observed:
+
+```json
+{
+  "ready": true,
+  "version": "1.0.4-dev.s1",
+  "checks": {
+    "database": {"ok": true},
+    "data_dir": {"ok": true, "path": "/app/data"},
+    "local_first": {"ok": true, "local": true},
+    "tool_index": {
+      "state": "idle",
+      "ready": false,
+      "ok": false,
+      "critical": false
+    }
+  }
+}
+```
+
+The optional tool index is not a critical readiness dependency. The readiness result does not imply that tool-index initialization or vector RAG/memory is available.
+
+For Mint browser access, the SSH forwarding command must run in a terminal on the Mint host itself (not inside an SSH session connected to the Deck):
+
+```bash
+ssh -N -o ExitOnForwardFailure=yes \\
+  -L 127.0.0.1:17011:127.0.0.1:7011 \\
+  deck@192.168.1.161
+```
+
+With the tunnel running, Mint accesses `http://127.0.0.1:17011/`. The local listener was verified with `ss -lntp`; a curl request returned HTTP 302 with `Location: /login`, and the login page was successfully opened in the Mint browser. Port `17011` exists only on the Mint client as the SSH tunnel endpoint. The Deck application remains bound to `127.0.0.1:7011`.
+
+The SSH tunnel is temporary and requires an active SSH process. A permanent LAN-only access path for Mint and Windows was discussed: a dedicated HTTPS reverse proxy on the Deck, with a stable hostname resolved by Pi-hole. This remains a proposed future architecture, not an implemented or approved Stage 1 change. No DNS records, proxy, certificates, firewall changes or LAN-facing application port were created. Preserve the existing loopback-only application binding and internal Podman network pending a separate security review and explicit implementation decision.
 
 ---
 
