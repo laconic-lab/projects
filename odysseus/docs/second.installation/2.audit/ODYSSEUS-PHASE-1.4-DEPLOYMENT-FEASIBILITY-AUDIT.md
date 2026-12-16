@@ -2,7 +2,7 @@
 
 > **Canonical living audit · Second rebuild · ChatGPT continuity handoff**
 >
-> **Version:** 3.58  
+> **Version:** 3.61  
 > **Record date:** 2026-12-16  
 > **Status:** ACTIVE — IMPLEMENTATION AUTHORIZED WITH GATED EXECUTION; user authorization recorded in §18.6 (2026-12-16)  
 > **Canonical path:** `odysseus/docs/second.installation/2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md`
@@ -2821,13 +2821,15 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Project:** Odysseus second rebuild — Audit 2 / Phase 1.4 deployment feasibility.
 
-**Canonical version:** 3.58. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
+**Canonical version:** 3.61. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
 
 **Audit status:** ACTIVE — staged implementation authorized by the user's explicit decision on 2026-12-16. Gate statuses remain evidence-based and unchanged unless new tests justify a transition.
 
-**Source baseline candidate:** odysseus-dev/odysseus@0c0309a147b96bdae32bd158464147be22be5c75 (active dev, version 1.0.4-dev.s1, 2026-12-15). It supersedes the earlier 2026-12-12 review head 57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16 as the current staging candidate; historical Phase 1.4 pin 1c1509094963f9eb9445928d57f2856296057cf4 is not re-approved. Published multi-arch image: ghcr.io/odysseus-dev/odysseus@sha256:4837cfad77b313133951a184f7cec2cf19ed4221a9ccd391f2b7f32adc66e1b6. CI, native tests, CodeQL and Docker publish all succeeded. This is a development prerelease; runtime pull/verification is pending.
+**Source baseline candidate:** odysseus-dev/odysseus@0c0309a147b96bdae32bd158464147be22be5c75 (active dev, version 1.0.4-dev.s1, 2026-12-15). It supersedes the earlier 2026-12-12 review head 57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16 as the current staging candidate; historical Phase 1.4 pin 1c1509094963f9eb9445928d57f2856296057cf4 is not re-approved. Published multi-arch image: ghcr.io/odysseus-dev/odysseus@sha256:4837cfad77b313133951a184f7cec2cf19ed4221a9ccd391f2b7f32adc66e1b6. CI, native tests, CodeQL and Docker publish all succeeded. This is a development prerelease. The immutable image digest was pulled and verified on the Steam Deck; the corrected Stage 1 installer created and started the restricted core UI/auth container.
 
 **Latest functional runtime test — MOUNT-02-RO-04:** PASS. As UID/GID 0:0 with all five inspected capability sets zero, a single exclusive file-creation attempt under `/app` returned `EROFS`. `/app` was owned by 0:0 mode 1755, so owner DAC write/execute permission was present. The marker remained absent. The exact probe was stopped and verified exited; SIGTERM timed out after five seconds and Podman escalated to SIGKILL. Functional runtime-test count is **3/5 since v3.20**.
+
+**Current Stage 1 deployment:** `odysseus-box` is running at `127.0.0.1:7011` using the pinned image digest and the approved `odysseus-data` volume. The corrected installer completed its scoped health, identity/MAP-F, capability, no-new-privileges, read-only-root, mount, cgroup, tested TCP-egress, loopback-publication and stop/start-persistence checks. Container ID: `0ac3aba5cab0cbf7545ea677ce55c67a6a46761d21f7c59aa66acb8a71836715`. Direct inspection confirmed membership in `odysseus-internal`; the network reports `Internal=true` and driver `bridge`. `NetworkMode=bridge` is the network-mode label, not evidence of attachment to the default Podman bridge. This resolves the attachment ambiguity but does not prove complete egress isolation. Stage 1 remains partially accepted: authenticated login/readiness, one-time password-file removal, Agent shell/Python fail-closed behavior, MCP state, backup/restore and exact rollback remain pending. The obsolete MOUNT-02 probe container and its orphaned volume have both been removed and absence verified.
 
 **Gate 6 mount evidence:** Stage C positive `/app/data` write/readback/restart persistence PASS; RO-01 through RO-03 inspections PASS; RO-04 negative write under `/app` PASS (`EROFS`). The exact probe, named volume and Stage C marker remain retained. The tested image root is behaviorally read-only at `/app`; this does not prove every path or the actual Odysseus image.
 
@@ -2837,7 +2839,7 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Temporary-filesystem policy (§18.11):** `/tmp` is bounded writable tmpfs, `mode=1777`, `rw,nosuid,nodev,noexec,size=256MiB`; `/var/tmp` receives no writable access and remains covered by the read-only root (explicitly prevent an automatic writable tmpfs override); `/dev/shm` remains bounded writable tmpfs with `rw,nosuid,nodev,noexec,size=65536000` bytes. The `/tmp` cap is a design ceiling, not proof of safe memory usage; Gate 7 must include tmpfs usage in the enforced memory budget. Actual image/runtime compatibility and `noexec` enforcement remain to be validated before installation. No direct app-source `/var/tmp` or `/dev/shm` use was found, and third-party dependency tracing is incomplete.
 
-**Next dependency:** run the committed Stage 1 installer script after reviewing it. It performs strict read-only host/runtime preflight, then pulls and verifies the immutable image, creates only the approved project root/volume/internal network/container, and tests non-root identity, read-only root, writable mounts, cgroups, egress, loopback and manual persistence. If any baseline check differs, it aborts without bypassing the mismatch. The script has not been run on the Deck.
+**Next dependency:** continue post-install Stage 1 acceptance in the existing running container. Start with authenticated first login and `/api/ready`, then verify removal of `/app/data/.initial_admin_password` without exposing its contents. Follow with the Agent shell/Python fail-closed and MCP-state checks, then backup/restore and exact rollback. Preserve the running container, `odysseus-data`, `odysseus-internal` and project root. Do not repeat the installer or the network-attachment inspection already recorded in §18.21.
 ### 18.1 What is already established
 
 1. Default rootless mapping places container root on host UID 1000; do not accept it as the preferred boundary.
@@ -2854,7 +2856,7 @@ Only documents and outputs actually retrieved or recorded may be described as re
 12. NET-05 confirmed a host-to-container HTTP 200 path through `127.0.0.1:18085` mapped to container port `18080/tcp`. The same published port was refused through the host LAN address. Container-to-gateway published-port and SSH probes were refused; container-to-host-LAN SSH was network-unreachable. A direct host-to-container-IP probe timed out. These are scoped observations, not a general connectivity conclusion.
 13. NET-05 final inspection confirmed loopback-only rootlessport binding, internal network membership, read-only root filesystem, no-new-privileges, 128 MiB memory, 64 PID limit and restart policy `no`. The normalized CapDrop inspection output was not overstated as proof of the literal `ALL` argument.
 14. NET-05 cleanup removed the listener and network and independently verified both absent; port `18085` had no remaining listener. SIGTERM exceeded 10 seconds and Podman escalated to SIGKILL; removal still succeeded.
-15. No Odysseus container, LXC container or production network has been created.
+15. Before the restricted Stage 1 execution recorded in §18.20, no Odysseus container, LXC container or production network had been created. The later Stage 1 deployment is recorded separately below.
 
 ### 18.2 DR-02 deployment implementation checklist — design only
 
@@ -6176,6 +6178,63 @@ A failed acceptance test stops only the exact Stage 1 container and preserves th
 
 Podman's [v6.0.2 `podman create` documentation](https://docs.podman.io/en/v6.0.2/markdown/podman-create.1.html) defines `--memory-swap` as the total memory-plus-swap ceiling and requires it to exceed `--memory`. The script sets `--memory=2147483648b` and `--memory-swap=2148532224b`, leaving exactly 1,048,576 bytes (1 MiB) for swap; it verifies `memory.swap.max=1048576` inside the container.
 The initial script blob `b540bc93edbebebfc0c575a1958b6c871fab05d5` failed on the Deck at container creation with exit 125: `unknown mount option "uid=1000": invalid mount option`. The corrected script blob `4a18515eb8001370cd278b8548e992c4c7efad68` changes the application tmpfs mounts to `--mount type=tmpfs` with `U=true` and adds guarded reuse of the exact partial Stage 1 root, volume and internal network. On the second run, the user confirmed the corrected script passed `bash -n`; the image was already present and its architecture/source identity were reverified. Container ID `0ac3aba5cab0cbf7545ea677ce55c67a6a46761d21f7c59aa66acb8a71836715` was created and started. The installer completed its scoped checks: app health, process identity/MAP-F, zero effective capabilities, no-new-privileges, read-only root, data/tmpfs mount flags, `/dev/shm` and `/var/tmp` non-writable, cgroup memory/swap/CPU/PID values, blocked TCP connection to `1.1.1.1:443`, loopback-only listener `127.0.0.1:7011`, and data-marker persistence across stop/start. Its summary reports `NETWORK=bridge` from `.HostConfig.NetworkMode`; direct `.NetworkSettings.Networks` and internal-network inspection remain pending. Authenticated first login/readiness, one-time password-file removal, Agent shell/Python fail-closed behavior, MCP state and backup/restore remain untested. The one-time password is not included in the report. ShellCheck remains unavailable/not run.
+### 18.21 Stage 1 network verification and MOUNT-02 audit-resource cleanup (2026-12-16)
+
+**Network attachment — direct read-only inspection**
+
+The user ran the following host commands as `deck`:
+
+```bash
+podman inspect --format 'NetworkMode={{.HostConfig.NetworkMode}} Networks={{json .NetworkSettings.Networks}}' odysseus-box
+podman network inspect --format 'Name={{.Name}} Internal={{.Internal}} Driver={{.Driver}}' odysseus-internal
+```
+
+Observed results:
+
+```text
+NetworkMode=bridge Networks={"odysseus-internal":{"EndpointID":"","Gateway":"10.89.0.1","IPAddress":"10.89.0.3", ...}}
+Name=odysseus-internal Internal=true Driver=bridge
+```
+
+The container is attached to the named `odysseus-internal` network. `NetworkMode=bridge` is the network-mode/driver label and does not mean that the container is attached to Podman's default bridge network. The network's `Internal=true` property is directly confirmed. This resolves the earlier attachment ambiguity and supports the configured internal-network boundary. It does **not** prove complete egress isolation: the installer's failed TCP connection to `1.1.1.1:443` is one scoped probe only. Broader egress policy and all remaining Stage 1 acceptance checks remain open. Do not close Gate 6 or Gate 7 on this evidence alone.
+
+**Retirement of obsolete MOUNT-02 audit resources**
+
+The old audit probe container was removed after inspection confirmed that its only mount was the dedicated volume `odysseus-mount02-data-20261109`. The user had already verified `MountCount=0` and that no containers referenced the volume.
+
+Container removal:
+
+```bash
+podman rm odysseus-mount02-probe-20261109
+```
+
+Observed output:
+
+```text
+odysseus-mount02-probe-20261109
+```
+
+Exact volume removal and absence verification:
+
+```bash
+podman volume rm odysseus-mount02-data-20261109
+podman volume inspect odysseus-mount02-data-20261109
+```
+
+Observed output:
+
+```text
+odysseus-mount02-data-20261109
+[]
+Error: no such volume odysseus-mount02-data-20261109
+```
+
+Both obsolete resources are confirmed removed. No broad prune was used. The current Stage 1 container, `odysseus-data` volume, `odysseus-internal` network and project root were preserved. This is scoped cleanup evidence, not a Gate 6/7 acceptance result.
+
+**Other Stage 1 status**
+
+The corrected installer completed its scoped checks and reported the restricted core UI/auth container running at `http://127.0.0.1:7011/`. The installer and network evidence are summarized in §18.20 and the [Installation Journey](../3.installation/ODYSSEUS-INSTALLATION-JOURNEY.md). Remaining work includes authenticated first login/readiness, one-time password-file removal, Agent shell/Python fail-closed behavior, MCP state, backup/restore, exact rollback and any further egress assessment required by the gate definitions.
+
 ## 19. Change log
 
 Entries are ordered by version, newest first. Each row records one canonical-document revision; runtime-test results are distinguished from read-only reviews and documentation-only changes in the entry text.
