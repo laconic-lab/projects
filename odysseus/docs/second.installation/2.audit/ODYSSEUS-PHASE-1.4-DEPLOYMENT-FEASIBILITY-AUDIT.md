@@ -2,7 +2,7 @@
 
 > **Canonical living audit · Second rebuild · ChatGPT continuity handoff**
 >
-> **Version:** 3.54  
+> **Version:** 3.55  
 > **Record date:** 2026-12-16  
 > **Status:** ACTIVE — IMPLEMENTATION AUTHORIZED WITH GATED EXECUTION; user authorization recorded in §18.6 (2026-12-16)  
 > **Canonical path:** `odysseus/docs/second.installation/2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md`
@@ -2821,7 +2821,7 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Project:** Odysseus second rebuild — Audit 2 / Phase 1.4 deployment feasibility.
 
-**Canonical version:** 3.54. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
+**Canonical version:** 3.55. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
 
 **Audit status:** ACTIVE — staged implementation authorized by the user's explicit decision on 2026-12-16. Gate statuses remain evidence-based and unchanged unless new tests justify a transition.
 
@@ -6142,7 +6142,7 @@ The authorization does not approve unrelated host changes, privileged containers
 - Persistence: one named volume odysseus-data at /app/data, created with container-visible UID/GID 1000:1000. No host directory bind mounts.
 - Ephemeral writable roots: bounded tmpfs at the nine additional application paths listed above plus /tmp (256 MiB). /dev/shm and /var/tmp remain read-only in Stage 1 because browser/ML shared-memory workloads are excluded. The /tmp ceiling is provisional and must be measured against the Stage 1 startup/health workload before acceptance.
 - Network: dedicated Podman internal network odysseus-internal, no external egress; publish only 127.0.0.1:7011 to container port 7000. No LAN binding, host-gateway, host DNS, or external provider connectivity.
-- Runtime: manual start/stop only; no restart policy, systemd unit or boot autostart. Initial candidate ceilings are 2 GiB memory, 2 CPUs and 128 PIDs, with container swap disabled; validate actual cgroup enforcement and startup footprint before treating them as accepted.
+- Runtime: manual start/stop only; no restart policy, systemd unit or boot autostart. Initial candidate ceilings are 2 GiB memory, 2 CPUs and 128 PIDs, with container swap capped at 1 MiB; validate actual cgroup enforcement and startup footprint before treating them as accepted.
 - Disabled/not configured: ChromaDB, SearXNG, provider API keys, LocalAI route, built-in MCP, custom MCP servers, background task runner, email pollers, host Docker access, native Agent shell/Python (fails closed because Bubblewrap is absent), and unattended integrations.
 - Initial administrator: generated one-time password is stored only inside the protected data volume. Retrieve it directly on the Deck with the documented podman exec --user 1000:1000 ... cat /app/data/.initial_admin_password command, then store it in the user's password manager. Do not place it in the report or support transcript.
 
@@ -6168,7 +6168,7 @@ It is designed for the recorded SteamOS 3.9.8 / kernel 7.2.15 / rootless Podman 
 
 If preflight passes, the script pulls the exact digest from §18.19, verifies AMD64 architecture and embedded source commit, creates the proposed project root and non-secret configuration, then creates only the named volume, internal network and Stage 1 container. It uses the explicit MAP-F UID/GID maps, non-root process identity, read-only root, all capabilities dropped, no-new-privileges, persistent data volume with noexec/nosuid/nodev, bounded tmpfs for the upstream writable roots, and read-only /dev/shm and /var/tmp. It binds only 127.0.0.1:7011 to container port 7000 and does not configure a restart policy.
 
-The script tests the app health endpoint, effective UID/GID maps, process identity, zero CapEff, NoNewPrivs, read-only root, mount flags, cgroup memory/CPU/PID limits and memory.swap.max=0, blocked public TCP egress, exact loopback listener and data-volume persistence across manual stop/start, and the generated one-time administrator password file's mode 0600 and UID/GID 1000:1000 without displaying its value. It writes a timestamped report to the Deck Desktop. The one-time administrator password is not printed; the script prints only the command for the user to retrieve it locally.
+The script tests the app health endpoint, effective UID/GID maps, process identity, zero CapEff, NoNewPrivs, read-only root, mount flags, cgroup memory/CPU/PID limits and memory.swap.max=1048576, blocked public TCP egress, exact loopback listener and data-volume persistence across manual stop/start, and the generated one-time administrator password file's mode 0600 and UID/GID 1000:1000 without displaying its value. It writes a timestamped report to the Deck Desktop. The one-time administrator password is not printed; the script prints only the command for the user to retrieve it locally.
 
 A failed acceptance test stops only the exact Stage 1 container and preserves the data volume, network, project root and report. It performs no broad cleanup. The script does not use sudo, Distrobox, host bind mounts, host sockets, devices, package installation, SteamOS system-file changes, ChromaDB, SearXNG, provider credentials, external egress or autostart.
 
@@ -6179,7 +6179,8 @@ Entries are ordered by version, newest first. Each row records one canonical-doc
 
 | Version | Date | Change |
 |---|---|---|
-| 3.54 | 2026-12-16 | Added a Stage 1 container swap ceiling equal to the 2 GiB memory limit, requiring memory.swap.max=0. This prevents the app container from consuming host swap during the restricted bootstrap; the installer verifies the cgroup value. No host execution yet. |
+| 3.55 | 2026-12-16 | Corrected the Stage 1 Podman memory-swap setting: Podman interprets --memory-swap as total memory plus swap and requires it to exceed --memory. The installer now sets 2049 MiB total against a 2048 MiB memory limit, capping swap at 1 MiB, and verifies memory.swap.max=1048576. |
+| 3.54 | 2026-12-16 | Corrected the Stage 1 swap ceiling to 1 MiB above the 2 GiB memory limit, matching Podman's total-memory-plus-swap semantics; installer verifies memory.swap.max=1048576. This prevents the app container from consuming host swap during the restricted bootstrap; the installer verifies the cgroup value. No host execution yet. |
 | 3.53 | 2026-12-16 | Tightened the Stage 1 installer to verify the generated one-time administrator password file's mode/ownership without exposing its value. Clarified that /dev/shm remains read-only in Stage 1; bounded writable shared memory is deferred until a browser/ML workload is separately admitted. No host execution yet. |
 | 3.52 | 2026-12-16 | Committed the Stage 1 restricted installer script. Added strict SteamOS/kernel/Podman/MAP-F preflight, immutable digest/source verification, explicit five-segment UID/GID mapping, read-only root, noexec/nosuid/nodev persistent data, bounded tmpfs, read-only /dev/shm and /var/tmp, internal no-egress networking, loopback-only publication, cgroup/health/mount/egress/persistence tests, and failure preservation. No host execution yet; Gate 6 OPEN and Gate 7 blocked. |
 | 3.51 | 2026-12-16 | Refreshed PF-06 to active upstream commit 0c0309a147b96bdae32bd158464147be22be5c75 (1.0.4-dev.s1), recorded the successful CI/native-test/CodeQL/publish runs and immutable multi-arch image digest sha256:4837cfad..., and defined a restricted Stage 1 core-app candidate. Captured direct non-root startup, exact writable-root contract, fail-closed Bubblewrap limitation, MCP/app_api restrictions, internal no-egress network and initial resource ceilings. No image pull, build, host resource creation or runtime test; Gate 6 OPEN and Gate 7 blocked. |
