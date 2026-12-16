@@ -470,7 +470,7 @@ If preflight passes, it:
 - creates the container using explicit MAP-F UID/GID mappings, process UID/GID 1000:1000, read-only root, all capabilities dropped, no-new-privileges, no host binds, noexec/nosuid/nodev on persistent data, bounded tmpfs overlays, internal no-egress networking and loopback-only publication;
 - starts the app and verifies health, identity, capabilities, mount flags, cgroup limits, egress denial, loopback listener and data persistence across a manual restart.
 
-The script writes a timestamped report to Desktop and does not print the generated administrator password. It prints a local command for retrieving the one-time password from the protected volume; retrieve it before first login and store it in the user's password manager. Never paste the password into this chat or a report.
+The script writes a timestamped report to Desktop, verifies that the generated one-time administrator password file has mode 0600 and owner 1000:1000, and does not print the password value. It prints a local command for retrieving the one-time password from the protected volume; retrieve it before first login and store it in the user's password manager. Never paste the password into this chat or a report.
 
 Download, inspect and syntax-check before execution; do not pipe a remote script directly into Bash:
 
@@ -681,7 +681,6 @@ Do not fill these fields from assumptions or historical observations. Use the ac
 | Date | Change |
 |---|---|
 | 2026-12-16 | Added the Stage 1 installer script with strict host preflight, immutable digest/source verification, explicit MAP-F identity, restricted rootless runtime, read-only data and bounded writable overlays, internal no-egress network, loopback-only publication, cgroup/mount/health/persistence checks and safe failure preservation. Script is committed but has not been run on the Deck. |
-| 2026-12-16 | Added the Stage 1 installer script with strict host preflight, immutable digest verification, explicit MAP-F identity, restricted rootless runtime, read-only data and bounded writable overlays, internal no-egress network, loopback-only publication, cgroup/mount/health/persistence checks and safe failure preservation. Script is committed but has not been run on the Deck. |
 | 2026-12-16 | Refreshed PF-06 to upstream commit 0c0309a and immutable multi-arch image digest; defined Stage 1 restricted core-app bootstrap with explicit UID/GID map, bounded tmpfs, internal no-egress network and loopback-only access. Installation is authorized; runtime acceptance remains pending. |
 | 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized. |
 | 2026-12-12 | Reconciled the guide with Phase 1.4 audit v3.49. Corrected stale MOUNT-02 statements, recorded the current Gate 6/7 blockers and Chroma image prohibition, and added a proposed feature/admission matrix plus cross-path resource-lifecycle contract. The matrix is explicitly unapproved; no numeric limits, deployment actions or installation authorization were introduced.
