@@ -4,7 +4,7 @@ This directory contains the documentation for the Odysseus second rebuild. The n
 
 ## Current status
 
-**Staged installation is authorized (2026-12-16), but the application is not deployed.** Stage 1 preparation is partial; the revised installer still requires validation. Phase 1.4 technical gates remain open.
+**Staged installation is authorized (2026-12-16).** The restricted Stage 1 core UI/auth container is running at `127.0.0.1:7011`; initial installer checks and internal-network attachment are verified. Stage 1 application acceptance remains partial, and Phase 1.4 technical gates remain open.
 
 ## Start here
 
