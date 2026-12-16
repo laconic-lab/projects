@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 umask 077
 
-readonly EXPECTED_STEAMOS_BUILD="20261208.2"
+readonly EXPECTED_STEAMOS_VERSION="3.9.8"
 readonly EXPECTED_KERNEL="7.2.15-valve1-nofrl-1-neptune-72-g904927b2f2ed"
 readonly EXPECTED_PODMAN="6.0.2"
 readonly EXPECTED_PARENT_MAP="0:1000:1;1:100000:65536"
@@ -53,7 +53,7 @@ main() {
 
   printf '===== 1. HOST AND ROOTLESS PODMAN PREFLIGHT =====\n'
   [[ "$(uname -m)" == "x86_64" ]] || { echo "STOP: expected x86_64 host."; return 1; }
-  grep -Fq "BUILD_ID=$EXPECTED_STEAMOS_BUILD" /etc/os-release || {
+  grep -Fq "VERSION_ID=$EXPECTED_STEAMOS_VERSION" /etc/os-release || {
     echo "STOP: SteamOS build differs from the reviewed baseline."; return 1;
   }
   [[ "$(uname -r)" == "$EXPECTED_KERNEL" ]] || {
@@ -91,7 +91,7 @@ main() {
     echo "STOP: host port 7011 is already occupied."; return 1;
   fi
 
-  printf 'SteamOS build: %s\n' "$EXPECTED_STEAMOS_BUILD"
+  printf 'SteamOS version: %s\n' "$EXPECTED_STEAMOS_VERSION"
   printf 'Kernel: %s\n' "$EXPECTED_KERNEL"
   printf 'Podman: %s (rootless)\n' "$EXPECTED_PODMAN"
   printf 'Parent UID map: %s\n' "$uid_map"
@@ -184,9 +184,9 @@ ENV
     --pids-limit=128 \
     --restart=no \
     --stop-timeout=45 \
-    --volume "$VOLUME:/app/data:rw" \
+    --volume "$VOLUME:/app/data:rw,noexec,nosuid,nodev,nocopy" \
     --tmpfs /tmp:rw,nosuid,nodev,noexec,size=256m,mode=1777 \
-    --shm-size=65536000 \
+    --tmpfs /dev/shm:rw,nosuid,nodev,noexec,size=65536000,mode=1777 \
     --tmpfs /app/logs:rw,nosuid,nodev,noexec,size=16m,uid=1000,gid=1000,mode=0755 \
     --tmpfs /app/.ssh:rw,nosuid,nodev,noexec,size=4m,uid=1000,gid=1000,mode=0700 \
     --tmpfs /app/.local:rw,nosuid,nodev,noexec,size=16m,uid=1000,gid=1000,mode=0755 \
@@ -244,6 +244,10 @@ TMPFS={{json .HostConfig.Tmpfs}}' "$CONTAINER"
   grep -qE '^CapEff:[[:space:]]*0+$' <<<"$status" || { echo "STOP: effective capabilities are not zero."; return 1; }
   grep -qE '^NoNewPrivs:[[:space:]]*1$' <<<"$status" || { echo "STOP: NoNewPrivs is not set."; return 1; }
   root_opts="$(podman exec "$CONTAINER" awk '$5=="/" {print $6; exit}' /proc/self/mountinfo)"
+  data_opts="$(podman exec "$CONTAINER" awk '$5=="/app/data" {print $6; exit}' /proc/self/mountinfo)"
+  [[ ",$data_opts," == *",rw,"* && ",$data_opts," == *",noexec,"* && ",$data_opts," == *",nosuid,"* && ",$data_opts," == *",nodev,"* ]] || {
+    echo "STOP: persistent data volume lacks rw,noexec,nosuid,nodev (options: $data_opts)."; return 1;
+  }
   [[ ",$root_opts," == *",ro,"* ]] || { echo "STOP: container root mount is not read-only."; return 1; }
 
   check_tmpfs() {
@@ -271,6 +275,7 @@ TMPFS={{json .HostConfig.Tmpfs}}' "$CONTAINER"
   printf 'UID/GID: 1000:1000\n'
   printf 'CapEff / NoNewPrivs: %s\n' "$status"
   printf 'Root mount options: %s\n' "$root_opts"
+  printf 'Data volume mount options: %s\n' "$data_opts"
   printf 'cgroup memory.max=%s cpu.max=%s pids.max=%s\n' "$mem_max" "$cpu_max" "$pids_max"
 
   printf '\n===== 9. VERIFY INTERNAL EGRESS BLOCK AND LOOPBACK-ONLY HOST BIND =====\n'
