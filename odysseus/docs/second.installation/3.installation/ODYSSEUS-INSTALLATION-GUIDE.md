@@ -1,6 +1,6 @@
-# Odysseus — Future Installation & Deployment Guide
+# Odysseus — Installation & Deployment Guide
 
-> **Document type:** Future installation plan and controlled deployment record  
+> **Document type:** Controlled installation and deployment record  
 > **Status:** IMPLEMENTATION AUTHORIZED — STAGED / NOT YET DEPLOYED  
 > **Applies to:** Odysseus second rebuild  
 > **Canonical path:** odysseus/docs/second.installation/3.installation/ODYSSEUS-INSTALLATION-GUIDE.md  
@@ -14,7 +14,7 @@ This document records the requirements, decisions and controlled implementation 
 - **Audit 2 — Phase 1.4:** deployment feasibility and runtime security audit; active.
 - **Installation — 3.installation:** implementation is authorized as of 2026-12-16; deployment proceeds in controlled stages and remains subject to technical acceptance.
 
-The audit remains the authoritative source for test evidence, technical findings, blockers, gate status and its conditional authorization rule. This guide must not rewrite audit results or turn proposals into verified facts.
+The audit remains the authoritative source for test evidence, technical findings, blockers and gate status. The user's explicit 2026-12-16 authorization supersedes its former conditional installation-approval rule. This guide must not rewrite audit results or turn proposals into verified facts.
 
 **Current decision: INSTALLATION AUTHORIZED — STAGED IMPLEMENTATION.** The user's explicit authorization dated 2026-12-16 supersedes the audit's former conditional approval rule. This does not convert unresolved gates into PASS or authorize unrelated host changes.
 
@@ -26,7 +26,7 @@ Read these documents before planning or performing deployment work:
 2. [Odysseus project README](../../../README.md) — project purpose and generation history.
 3. [Second rebuild README](../README.md) — phase map and continuation instructions.
 4. [Phase 1.4 Deployment Feasibility & Security Audit](../2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md) — authoritative evidence, blockers and authorization status.
-5. This guide — future installation requirements and, only after approval, the controlled deployment record.
+5. This guide — controlled implementation stages and the installation record.
 
 If this guide conflicts with current audit evidence or the shared baseline, stop and reconcile the documents before proceeding. The audit does not become an installation manual; the installation guide does not become an audit ledger.
 
@@ -37,18 +37,18 @@ If this guide conflicts with current audit evidence or the shared baseline, stop
 | Target host | Steam Deck OLED / SteamOS |
 | Container manager under audit | Rootless Podman |
 | Candidate upstream | odysseus-dev/odysseus |
-| Source pin | 1c1509094963f9eb9445928d57f2856296057cf4 (historical audit pin; not re-approved for build) |
-| PF-06 upstream review | Active `dev` HEAD `57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16` reviewed 2026-12-12; 236 commits ahead; baseline selection required before build |
+| Source pin | 1c1509094963f9eb9445928d57f2856296057cf4 (historical audit pin; not re-approved for Stage 1) |
+| PF-06 upstream review | Active dev HEAD 0c0309a147b96bdae32bd158464147be22be5c75 (2026-12-15), version 1.0.4-dev.s1; published immutable multi-arch digest sha256:4837cfad77b313133951a184f7cec2cf19ed4221a9ccd391f2b7f32adc66e1b6; CI/native tests/CodeQL/publish successful; runtime pull and acceptance pending |
 | Deployment name | odysseus-box (lowercase) |
 | Durable project root | /home/deck/odysseus-box/ — approved deployment location; creation pending first staged install action |
 | Installation status | AUTHORIZED — staged implementation |
 | Application container | Not created |
 | Production network | Not created |
-| Build | Not yet performed; authorized when immutable inputs and profile are accepted |
-| Agent execution | Disabled by default in the proposed initial profile |
+| Build | Not required on Steam Deck for Stage 1; published immutable image digest is the candidate; local/derived build deferred |
+| Agent execution | Native shell/Python fails closed without Bubblewrap; built-in MCP disabled; no custom MCP, provider credentials or egress in Stage 1 |
 | Lifecycle | Manual start/stop by default; no boot autostart or automatic restart without separate approval |
 | Current Phase 1.4 state | ACTIVE — Gate 6 OPEN; Gate 7 and later gates blocked/not tested; installation authorized but technically gated |
-| ChromaDB | Retention selected as a separate internal-only service with independent /data volume and recovery; current 1.5.9 image BLOCKED — DO NOT PULL OR RUN |
+| ChromaDB | Omitted from Stage 1; 1.5.9 remains BLOCKED — DO NOT PULL OR RUN |
 
 These are planning constraints, not a claim that the deployment exists.
 
@@ -207,7 +207,22 @@ This section is an architecture explanation, **not an installation recipe or aut
 
 **PF-06 disposition**
 
-Source and build inputs have been inspected, but PF-06 is **not accepted as PASS**. The source pin has not been re-approved; base-image and full dependency immutability are unresolved; the registry digest is not recorded; the stock image's writable-path contract conflicts with the proposed single-volume/read-only-root design; and native Agent execution lacks Bubblewrap in the stock image. No source was cloned to SteamOS, no image was pulled or built, and no host resource was changed.
+Source and build inputs have been inspected, but PF-06 is **not accepted as PASS**. The current dev commit and immutable multi-arch image digest are recorded in §3.3; base-image and full dependency immutability remain unresolved, and exact Deck pull/runtime provenance is pending. The stock image's writable-path contract requires bounded writable overlays, and native Agent shell/Python execution fails closed without Bubblewrap. No image was pulled to the Steam Deck and no host resource was changed during this source review.
+
+### 3.3 Current Stage 1 source and image candidate — 2026-12-16
+
+The active upstream branch advanced after the 2026-12-12 review. The current Stage 1 candidate is:
+
+- Repository: odysseus-dev/odysseus, branch dev.
+- Source commit: 0c0309a147b96bdae32bd158464147be22be5c75 (interim-1.0.4-dev.s1, 2026-12-15).
+- Immutable image: ghcr.io/odysseus-dev/odysseus@sha256:4837cfad77b313133951a184f7cec2cf19ed4221a9ccd391f2b7f32adc66e1b6.
+- Human-readable immutable tag: 1.0.4-dev.s1.0c0309a.
+- CI, native test suites, CodeQL and multi-architecture Docker publish all succeeded for this commit.
+- This is a development prerelease, not a stable release. It is selected only as a restricted Stage 1 candidate; the image must be pulled by digest and its local metadata verified before container creation.
+
+The stock image supports direct non-root startup as UID/GID 1000:1000. Its setup hook generates a one-time administrator password under /app/data when no password is supplied. The password file is mode 0600, is removed after first login/password rotation, and must be retrieved locally on the Deck without copying it into logs or this chat.
+
+The stock image does not install Bubblewrap. Native Agent shell/Python execution therefore fails closed in the shipped enforcing mode. Stage 1 deliberately does not attempt to enable it. Built-in MCP registration is disabled, no custom MCP server is configured, and no provider credentials are supplied.
 
 ## 4. Durable host layout and SteamOS-update resilience
 
@@ -242,7 +257,7 @@ SteamOS updates may replace or reset host-managed system files and packages. The
 - If runtime binaries are damaged or incompatible, prefer a controlled rebuild/repair in a separate staging location, verify it, and only then replace the working artifact. Preserve a dated rollback copy.
 - Never solve an update problem by disabling SteamOS read-only protections or making broad host modifications without a separately reviewed justification and explicit approval.
 
-The exact repair commands, binary provenance and post-update acceptance tests remain PENDING until the audit closes and the deployment method is selected.
+The repair runbook, binary provenance and post-update acceptance tests remain pending. They are required before relying on an automatic repair path, but do not prevent the restricted Stage 1 manual deployment.
 
 ## 5. Distrobox deployment convention — separate from the application runtime
 
@@ -347,29 +362,30 @@ The tmpfs design policy remains provisional: bounded writable /tmp at 256 MiB, n
 
 The exact application mount list, access modes, application-image compatibility and workload/exhaustion contract remain open in Phase 1.4. This guide does not authorize resource creation.
 
-## 7. Pre-installation gate — no deployment until all conditions are met
+## 7. Stage-specific installation prerequisites and stop conditions
 
-Before installation can be considered, all of the following must be true:
+Installation is authorized. The former requirement that every Phase 1.4 gate pass before any installation is superseded by the user's explicit 2026-12-16 decision. This does not mean every feature is authorized or every gate is accepted.
 
-- [ ] Phase 1.4 audit is complete and reconciled.
-- [ ] Every required runtime, source/build, security-boundary, lifecycle and recovery gate has evidence-backed GREEN/PASS status.
-- [ ] No unresolved blocker, scoped failure or partial result invalidates the selected architecture.
-- [ ] Gate 6 mount allowlist is complete, including exact source/destination paths, identity, access mode and test evidence.
-- [ ] UID/GID mapping and persistent-volume ownership are proven for the actual application identity.
-- [ ] Network topology and egress policy are explicit and tested.
-- [ ] Application execution surfaces are removed or fail-closed at both registration and dispatch layers.
-- [ ] Source, base image, dependencies and service images are pinned and reproducible; mutable tags are not accepted as immutable inputs.
-- [ ] Backup scope, secret handling, restore procedure and rollback plan are documented.
-- [ ] SteamOS update repair/rebuild procedure is documented and tested in a safe staging context.
-- [ ] Project paths and dedicated HOME are finalized under /home/deck/odysseus-box/.
-- [ ] The installation guide has been reviewed against the final audit and baseline.
-- [ ] The user gives a separate, explicit approval for the exact installation plan.
+Each stage may proceed only when its own prerequisites are satisfied. Stage 1 is limited to the core UI/auth bootstrap and exact-image compatibility tests. It deliberately excludes blocked or unproven optional dependencies and high-authority Agent features.
 
-The audit's conditional transition to INSTALLATION: AUTHORIZED is controlled only by the audit's own §18.6. This guide cannot independently change that status. Even after that status transition, actual installation requires separate explicit approval of the exact plan.
+Before the Stage 1 container is started, verify:
 
-## 8. Pre-flight phase and future installation workflow
+- The exact immutable image digest and embedded source commit.
+- Current SteamOS/Podman identity, rootless mode, architecture and cgroup support.
+- The explicit MAP-F UID/GID mappings and container-visible volume ownership.
+- No conflicting Odysseus resource names or unaccounted project-root state.
+- One persistent /app/data volume and the bounded tmpfs plan for every additional upstream-required writable path.
+- Read-only root, all capabilities dropped, no-new-privileges and no host bind/socket/device mounts.
+- Internal no-egress network and loopback-only host publication.
+- Manual lifecycle and exact rollback that preserves the data volume.
 
-The pre-flight phase is the first controlled activity in the installation workstream. It is **read-only and evidence-gathering only**. It does not bypass Phase 1.4, authorize installation, or permit preparation that creates deployment resources.
+A failed, partial, blocked or untested gate continues to block the affected feature or stage. Do not mark a gate PASS because installation is authorized. Do not enable provider credentials, external egress, ChromaDB 1.5.9, SearXNG, custom MCP, host Docker, LocalAI, shell/Python or unattended integrations as part of Stage 1.
+
+Stop without improvising if the host/runtime has materially drifted, any resource name is occupied unexpectedly, the image digest/source metadata does not match, explicit mapping or volume ownership fails, an upstream writable path is missing, the internal network permits egress, a host bind/socket/device appears, or the container cannot meet its read-only/non-root contract. Preserve the exact failure state and report; do not prune or broadly clean Podman resources.
+
+## 8. Pre-flight and authorized staged installation
+
+The pre-flight phase is read-only and evidence-gathering only. It remains distinct from the authorized deployment script. Passing pre-flight does not accept a technical gate; installation authorization is already active.
 
 ### 8.1 Pre-flight boundary
 
@@ -402,9 +418,9 @@ A command is not pre-flight merely because it is described as a check. It must b
 | PF-03 | Storage capacity | Free bytes/inodes for the intended project filesystem and relevant Podman storage filesystem; mount/filesystem identity | **EVIDENCE CAPTURED — 393 GiB free; 14,654,308 inodes free; shared ext4 filesystem** |
 | PF-04 | Existing Odysseus resources | Exact-name inventory of Odysseus containers, images, volumes and networks; no mutation or cleanup | **EVIDENCE CAPTURED — audit probe, linked Python image and named volume identified; no Odysseus-tagged images/networks or separate application container evidenced** |
 | PF-05 | Project-root state | Whether /home/deck/odysseus-box exists; if present, inspect only its metadata and contents needed to identify pre-existing state; do not create or alter it | **EVIDENCE CAPTURED — proposed path absent; no directory created** |
-| PF-06 | Source and build inputs | Revalidate approved repository, exact commit, Dockerfile/build context, base-image digests, dependency locks and architecture compatibility | **EVIDENCE CAPTURED — active `dev` HEAD 57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16 reviewed; 236 commits ahead of recorded pin; build reproducibility, image digest and runtime compatibility unresolved; acceptance incomplete** |
-| PF-07 | Service/image dependencies | Resolve the ChromaDB image blocker and verify every required image against current security/advisory evidence before any pull | **BLOCKED — current 1.5.9 pin must not be pulled or run** |
-| PF-08 | Initial feature profile | User-reviewed enable/defer/disable decisions; shared admission and worker-lifecycle requirements for every enabled producer | **PROPOSED — not yet user-approved** |
+| PF-06 | Source and build inputs | Revalidate approved repository, exact commit, Dockerfile/build context, base-image digests, dependency locks and architecture compatibility | **EVIDENCE CAPTURED — active dev HEAD 0c0309a147b96bdae32bd158464147be22be5c75; immutable multi-arch image digest sha256:4837cfad...; CI/native tests/CodeQL/publish successful; full build reproducibility and exact Deck runtime acceptance incomplete** |
+| PF-07 | Service/image dependencies | Resolve the ChromaDB image blocker and verify every required image against current security/advisory evidence before any pull | **BLOCKED for ChromaDB 1.5.9; Stage 1 excludes ChromaDB and SearXNG, so neither is required for the bootstrap** |
+| PF-08 | Initial feature profile | User-reviewed enable/defer/disable decisions; shared admission and worker-lifecycle requirements for every enabled producer | **STAGE 1 LIMITED PROFILE DEFINED — core UI/auth bootstrap only; no model egress, providers, MCP, ChromaDB, SearXNG, shell/Python or unattended integrations. Later feature admission remains undecided** |
 | PF-09 | Audit and authorization | User explicitly authorized staged installation on 2026-12-16; technical gates remain open and constrain enabled features | **AUTHORIZATION GRANTED — staged implementation; not a gate PASS** |
 
 PF-00 is a documentation reconciliation only. It is not host evidence and does not count as a runtime test. No PF-01 through PF-09 host-side activity has been represented as executed by this document.
@@ -472,8 +488,8 @@ Stop and report without attempting repair if:
 The user's installation authorization is active. The following sequence is the implementation framework; each stage must still satisfy its own technical prerequisites and must not enable capabilities whose security boundary is unresolved:
 
 1. Backup and preservation of any pre-existing state.
-2. Source acquisition at the approved exact commit.
-3. Build from pinned inputs in a staging location.
+2. Pull the published immutable multi-architecture image digest and verify its embedded source commit; do not clone the repository or install build tooling on SteamOS.
+3. Do not build on the Steam Deck for Stage 1. A derived image or reproducible local build is a later decision if a required security feature needs it.
 4. Reviewed deployment definition under /home/deck/odysseus-box/config/.
 5. Creation of only the approved persistent storage paths/volumes.
 6. Restricted runtime creation with approved identity, mounts, capabilities, namespaces, read-only root and network.
@@ -482,7 +498,7 @@ The user's installation authorization is active. The following sequence is the i
 9. Backup/restore test to a separate location.
 10. Handover of exact versions/digests, commands, paths, endpoints, lifecycle and recovery procedures.
 
-**Execution rule:** do not run a generic sequence blindly. Commands must be generated for the exact accepted source/image/profile and the current SteamOS baseline. No command-level deployment recipe has yet been validated.
+**Execution rule:** use only the Stage 1 digest, exact explicit UID/GID mappings, one approved persistent volume, bounded tmpfs overlays, an internal no-egress network and loopback-only publication. Commands must abort on unexpected existing resources or host/runtime drift. No host-side installation has yet been executed.
 
 ## 9. SteamOS update and binary repair procedure — future requirement
 
@@ -615,11 +631,37 @@ The latest audit blockers and constraints carried into this guide are:
 - No numeric concurrency, queue, RAM or temporary-storage limits have been selected.
 - Installation is **AUTHORIZED — STAGED IMPLEMENTATION** by the user's explicit decision dated 2026-12-16. Gate status remains independent of authorization.
 
-**Phase transition:** this guide is now the active planning workspace for defining the proposed first-deployment feature profile and translating proven requirements into a future deployment plan. That does not close or pass Phase 1.4. The audit remains authoritative and must be resumed for its open gates; only its own evidence-backed closure process can change its status. The installation guide is now the active implementation record. Unresolved gates still constrain the initial feature profile; no feature may be enabled merely because installation is authorized.
+**Phase transition:** this guide is now the active implementation record. Stage 1 is limited to core UI/auth bootstrap and runtime acceptance; later AI/provider/service capabilities remain deferred until their boundaries are proven. This does not close or pass Phase 1.4; the audit remains authoritative for open gates.
+
+### 6.8 Stage 1 restricted core-app bootstrap — implementation target
+
+**Purpose:** install and verify the core Odysseus web application without admitting unproven Agent authority, provider egress or optional services. This is the first deployment stage, not the final product feature profile.
+
+| Dimension | Stage 1 disposition |
+|---|---|
+| Application image | Exact immutable multi-arch digest in §3.3; no mutable tag |
+| Container identity | Rootless Podman; explicit five-segment MAP-F UID/GID mapping; process UID/GID 1000:1000 |
+| Root filesystem | Read-only; all capabilities dropped; no-new-privileges |
+| Persistent state | One named volume at /app/data, container-visible UID/GID 1000:1000 |
+| Additional writable paths | Bounded tmpfs at /app/logs, /app/.ssh, /app/.local, /app/.cache, /app/.npm, /app/bin, /app/.config, /app/llama.cpp and /app/services/cache/search |
+| Temporary storage | /tmp 256 MiB rw,nosuid,nodev,noexec; /dev/shm 65,536,000 bytes rw,nosuid,nodev,noexec; /var/tmp remains non-writable. These ceilings are provisional until measured. |
+| Network | Dedicated internal no-egress Podman network; only 127.0.0.1:7011 on the host maps to container port 7000 |
+| Resource ceilings | Candidate 2 GiB memory, 2 CPUs and 128 PIDs; enforcement must be inspected and tested |
+| Authentication | AUTH_ENABLED=true; LOCALHOST_BYPASS=false; generated one-time admin password stored only in the data volume |
+| Background work | Built-in MCP disabled; in-process tasks and email pollers disabled; model warmups and tool-index prewarm disabled |
+| Excluded services | ChromaDB, SearXNG, ntfy and all other optional service containers |
+| Excluded integrations | No provider API keys, LocalAI route, external egress, custom MCP servers, host Docker socket, host mounts or device access |
+| Agent execution | Native shell/Python unavailable because Bubblewrap is absent; enforcing mode must remain unchanged |
+| Lifecycle | Manual start/stop; no restart policy, systemd unit or boot autostart |
+
+The application UI and authentication can be validated in this stage. Cloud/local model access, search, RAG/vector memory, MCP and autonomous code execution are intentionally unavailable. Their absence is a scoped Stage 1 limitation, not an installation failure.
+
+Do not mark Gate 6 or Gate 7 PASS from the disposable MOUNT-02 probe. The exact upstream image must prove startup under the explicit mapping, volume ownership, tmpfs mounts, read-only root and cgroup limits. Do not remove the data volume after a failed startup; preserve it for diagnosis. Rollback may remove only the exact Stage 1 container/network and must preserve the data volume unless the user separately directs otherwise.
 
 ## 12. Change history
 
 | Date | Change |
+| 2026-12-16 | Refreshed PF-06 to upstream commit 0c0309a and immutable multi-arch image digest; defined Stage 1 restricted core-app bootstrap with explicit UID/GID map, bounded tmpfs, internal no-egress network and loopback-only access. Installation is authorized; runtime acceptance remains pending. |
 |---|---|
 | 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized. |
 | 2026-12-12 | Reconciled the guide with Phase 1.4 audit v3.49. Corrected stale MOUNT-02 statements, recorded the current Gate 6/7 blockers and Chroma image prohibition, and added a proposed feature/admission matrix plus cross-path resource-lifecycle contract. The matrix is explicitly unapproved; no numeric limits, deployment actions or installation authorization were introduced.
