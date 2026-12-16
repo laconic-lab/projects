@@ -27,7 +27,7 @@ This document records what happened during installation preparation and executio
 
 ## Current handoff
 
-**Stage 1 status:** <badge>BLOCKED — revised script not yet validated</badge>
+**Stage 1 status:** **BLOCKED — revised script not yet validated.**
 
 - The exact immutable image is present and its architecture/source identity was verified.
 - The project root, protected environment file, `odysseus-data` volume and `odysseus-internal` network are existing partial-install resources. Preserve them.
