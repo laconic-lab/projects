@@ -137,6 +137,22 @@ flowchart TB
     class WRITES,SEARX,NOTE pending
 ```
 
+#### Filesystem layout — host versus container
+
+The following table is the practical map of the two filesystems. The host project directory and the container's `/app` directory serve different purposes; they are not matching directories and the host project root is not mounted wholesale into Odysseus.
+
+| Scope | Path | Purpose and contents | Storage / access model |
+|---|---|---|---|
+| SteamOS host | `/home/deck/odysseus-box/` | Durable deployment definitions, reviewed scripts, non-secret configuration, source/build records, backups and recovery material | Host-side project area. Separate from application data; not mounted wholesale into the container. |
+| Odysseus container | `/app/` | Application working directory: application code, configuration, runtime directories and the `/app/data` mountpoint | Container filesystem. Stage 1 root filesystem is read-only except for explicitly defined mounts. |
+| Persistent application state | `/app/data/` | Database(s), application encryption key, authentication/vault/session state, user state, uploads, personal documents, memory/RAG state and Agent workspace | One Podman-managed named volume, `odysseus-data`, mounted read/write. Durable and sensitive; host access is mediated through Podman. |
+| Additional writable runtime paths | `/app/logs`, `/app/.ssh`, `/app/.local`, `/app/.cache`, `/app/.npm`, `/app/bin`, `/app/.config`, `/app/llama.cpp`, `/app/services/cache/search` | Other directories checked by the upstream non-root startup contract | Stage 1 uses bounded tmpfs overlays for these paths. They are runtime-only, not part of the durable application-data volume, and their contents must be treated as disposable. |
+
+**Important:** `/app/data` is the persistent application-state location *inside the container*. It is not a host directory named `/app/data`. Podman manages the volume's physical storage and translates ownership through the rootless user namespace. Use the inspection and export procedures in §6.5.1 rather than browsing or changing Podman's storage directory directly.
+
+The list of additional writable paths describes the Stage 1 compatibility overlays, not a promise that every related feature is enabled. In particular, shell/Python execution, SSH integrations, mutable user-installed tools and other deferred capabilities remain governed by the Stage 1 feature profile and the Phase 1.4 audit.
+
+
 **Reading Diagram 2**
 
 1. **Application state:** `/app/data` is the primary sensitive-state volume candidate. It can contain application keys, authentication/vault/database/user state, uploads and Agent workspace. A named volume does **not** by itself prevent the Agent from accessing those files.
@@ -729,6 +745,7 @@ Do not fill these fields from assumptions or historical observations. Use the ac
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | Added a concise host-versus-container filesystem table under §3.1, distinguishing the durable host project root, container `/app` filesystem, persistent `/app/data` named volume and Stage 1 tmpfs runtime paths. Documentation-only clarification consistent with DR-01/DR-02; no architecture, mount, ownership or feature decision changed. |
 | 2026-12-16 | Clarified the Stage 1 named-volume ownership and host-access boundary: distinguished SteamOS host, Podman user-namespace and container views; documented safe read-only inspection and selected-file export; reiterated that the volume is not an Agent sandbox. Documentation-only clarification aligned with Phase 1.4 DR-01/DR-02; no architecture, mount, mapping, feature profile or gate status changed. |
 | 2026-12-16 | Added the Stage 1 installer script with strict host preflight, immutable digest/source verification, explicit MAP-F identity, restricted rootless runtime, read-only data and bounded writable overlays, internal no-egress network, loopback-only publication, cgroup/mount/health/persistence checks and safe failure preservation. Script is committed but has not been run on the Deck. |
 | 2026-12-16 | Refreshed PF-06 to upstream commit 0c0309a and immutable multi-arch image digest; defined Stage 1 restricted core-app bootstrap with explicit UID/GID map, bounded tmpfs, internal no-egress network and loopback-only access. Installation is authorized; runtime acceptance remains pending. |
