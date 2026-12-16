@@ -362,6 +362,53 @@ The audit's general tmpfs design policy remains provisional. Stage 1 uses bounde
 
 The exact application mount list, access modes, application-image compatibility and workload/exhaustion contract remain open in Phase 1.4. Stage 1 resource creation is authorized only within the restricted profile and stop conditions in §§6.8–7.
 
+### 6.5.1 Named-volume ownership and host-side access boundary
+
+Stage 1 uses one Podman-managed named volume, `odysseus-data`, mounted at `/app/data`. The application process runs as the fixed non-root UID/GID `1000:1000` under the explicit MAP-F user-namespace mapping defined by the Stage 1 profile. That container identity is mapped into the rootless Podman's subordinate host-ID space; it is not the SteamOS host account identity. The named volume is separate from the durable project-definition directory described in §4.1.
+
+**The volume's physical Mountpoint is not a normal host-user data directory.** `podman volume inspect` reports where Podman stores the volume, but that path is managed within rootless Podman storage. An ordinary SteamOS shell or Dolphin process does not automatically enter the Podman user namespace. Consequently, the host may display the owner as an unresolved `UNKNOWN` account or numeric UID/GID, and restrictive parent-directory permissions may prevent traversal. This is expected namespace/permission behavior, not by itself an installation failure.
+
+| View | Ownership representation | Intended inspection route |
+|---|---|---|
+| SteamOS host shell / Dolphin | Mapped subordinate IDs may appear as numeric or unresolved owners; direct traversal can be denied | Do not browse or modify the Podman storage path directly |
+| Podman user namespace | The same stored IDs are translated for that namespace and may resolve to a local account name | Use `podman unshare` for ownership and filesystem-metadata inspection |
+| Odysseus container | The mounted directory is visible as `/app/data` to the configured non-root application identity | Use `podman exec` for application-side inspection |
+
+Account names shown in different views are namespace-relative labels. For example, an owner displayed as `deck` inside a `podman unshare` command does not mean that the host's ordinary `deck` process owns or can traverse the on-disk volume path. Likewise, the container's `odysseus` account is not the host account.
+
+**Read-only inspection commands**
+
+Use the volume name and container name recorded by the installation; obtain the Mountpoint from Podman rather than hard-coding the storage path:
+
+```bash
+podman volume inspect <volume-name>
+podman unshare stat -c '%A %u:%g %n' "<mountpoint-from-inspect>"
+podman exec <container-name> sh -c 'id; ls -ldn /app/data'
+```
+
+`sudo -v` only validates/caches sudo credentials. It does not place the shell or a later `cd` command inside Podman's user namespace, so it is not a volume-access method. Do not weaken the boundary with recursive `chown`, broad `chmod`, a host bind mount, or a direct host-account mapping simply to make Dolphin browse the storage directory.
+
+**Controlled file inspection in Dolphin**
+
+For a selected, non-sensitive file that is safe to copy, export only that file to a normal host-owned inspection directory:
+
+```bash
+mkdir -p "$HOME/odysseus-box/inspection"
+podman cp <container-name>:/app/data/<selected-file> \
+  "$HOME/odysseus-box/inspection/"
+dolphin "$HOME/odysseus-box/inspection"
+```
+
+Treat the exported copy as a separate data copy. Do not export administrator-password material, authentication files, encryption keys, vault contents, provider credentials or other secrets into an ordinary inspection directory. Do not edit the live volume through a copied file. For SQLite databases, do not copy only the main database file while the application is running: use a SQLite-consistent backup procedure or a controlled quiesced backup that accounts for the write-ahead log.
+
+**Security and audit interpretation**
+
+- The host-side access restriction is a consequence of rootless user-namespace ownership and filesystem permissions. It is not a separate storage service, an added mount, or a new isolation mechanism.
+- The named volume is a persistence boundary, **not an Agent sandbox**. Application and Agent code running with access to `/app/data` can access the data available to that process. This limitation remains as recorded in Phase 1.4 DR-02.
+- Phase 1.4 DR-01 prefers Podman-managed named volumes and a fixed non-root identity rather than runtime ownership repair of host bind mounts. UID-04's scoped FAIL applies to the specific tested `nomap` bind-mount ownership-repair sequence; it must not be generalized into a finding that Podman named volumes fail.
+- This subsection explains the host/user-namespace/container views. It does not add mounts, alter MAP-F, change the Stage 1 feature profile, authorize direct host access, or close any Phase 1.4 acceptance gate. The audit remains authoritative for evidence and gate status.
+
+
 ## 6.6 Initial deployment feature profile and admission matrix — PROPOSED
 
 **Purpose:** identify which capabilities may belong in the first restricted deployment and what enforcement must exist before each capability is admitted. This is a planning matrix, not a user-approved feature selection and not evidence that any feature has been safely deployed.
@@ -682,6 +729,7 @@ Do not fill these fields from assumptions or historical observations. Use the ac
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | Clarified the Stage 1 named-volume ownership and host-access boundary: distinguished SteamOS host, Podman user-namespace and container views; documented safe read-only inspection and selected-file export; reiterated that the volume is not an Agent sandbox. Documentation-only clarification aligned with Phase 1.4 DR-01/DR-02; no architecture, mount, mapping, feature profile or gate status changed. |
 | 2026-12-16 | Added the Stage 1 installer script with strict host preflight, immutable digest/source verification, explicit MAP-F identity, restricted rootless runtime, read-only data and bounded writable overlays, internal no-egress network, loopback-only publication, cgroup/mount/health/persistence checks and safe failure preservation. Script is committed but has not been run on the Deck. |
 | 2026-12-16 | Refreshed PF-06 to upstream commit 0c0309a and immutable multi-arch image digest; defined Stage 1 restricted core-app bootstrap with explicit UID/GID map, bounded tmpfs, internal no-egress network and loopback-only access. Installation is authorized; runtime acceptance remains pending. |
 | 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized at the time of document creation. |
