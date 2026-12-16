@@ -55,7 +55,7 @@ The intention is to build one shared provider architecture, then onboard each pr
 
 This document describes a **future provider-integration capability**. It does not describe the restricted Stage 1 runtime and does not authorize provider access, code changes, credential access, new mounts, network changes or background services.
 
-The current installation design is direct rootless Podman, not Distrobox. Stage 1 exposes the application only through its approved loopback endpoint, uses the dedicated internal no-egress network, has no host bind mounts or host-home mount, and excludes provider API keys and external provider connectivity. Provider integration is therefore deferred until its own security and acceptance gates are satisfied.
+The current installation design is direct rootless Podman, not Distrobox. Stage 1 exposes the application only through its approved loopback endpoint, uses the dedicated internal no-egress network, has no host bind mounts or host-home mount, and does not expose provider credentials to the application container or allow external provider connectivity. Provider integration is therefore deferred until its own security and acceptance gates are satisfied.
 
 The governing documents are the [Installation & Deployment Guide](ODYSSEUS-INSTALLATION-GUIDE.md) and the [Phase 1.4 Deployment Feasibility & Security Audit](../2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md). The audit remains authoritative for evidence, blockers and gate status. Its target architecture has a Policy Gateway and Provider Broker; the Broker is the sole reader of host-side provider credentials and performs approved provider requests without returning raw keys to the Agent. Gate 10 (broker/credential isolation) remains **NOT TESTED**. This document must not present that target as implemented or accepted.
 
@@ -196,7 +196,7 @@ Its encryption key is:
 data/.key
 ```
 
-These are two existing storage systems with different purposes in the original discovery snapshot. The absolute project-data path above belongs to that historical project layout; the current deployment's application state is inside the container at §/app/data§, backed by the Podman-managed named volume documented in the installation guide.
+These are two existing storage systems with different purposes in the original discovery snapshot. The absolute project-data path above belongs to that historical project layout; the current deployment's application state is inside the container at `/app/data`, backed by the Podman-managed named volume documented in the installation guide.
 
 The provider integration must not introduce an unnecessary third general-purpose secret store.
 
@@ -395,7 +395,7 @@ Under the current installation design:
 - The application container has no host-home mount, no host credential-directory mount, and no broad host bind mount.
 - The application runs as the fixed non-root container identity under the explicit MAP-F user-namespace mapping. Container UID/GID `1000:1000` is not the SteamOS host account identity.
 - The host-side provider key directory remains outside the application container. The application cannot directly read those files, and no permissions change or mount is approved to make it possible.
-- Stage 1 has no provider credentials configured and no external provider egress.
+- The Stage 1 application container receives no provider credentials and has no external provider egress.
 
 **Future access must be broker-mediated.** The Phase 1.4 target assigns the Provider Broker sole responsibility for reading host-side provider credentials. The Broker validates a fixed provider/operation request and performs the approved upstream request itself. It returns only the permitted, sanitized response—not the key, bearer token or authorization headers—to the Gateway/application/Agent.
 
@@ -738,9 +738,9 @@ Confirm the approved host-side credential directory and provider file inventory 
 Requirements:
 
 - Keep provider keys outside the Git repository and outside the Odysseus application data volume.
-- Preserve the existing host-side credential store; do not copy, rename, rotate, hash, print or mount key contents as part of this documentation phase.
+- Preserve the existing host-side credential store; do not copy, rename, rotate, hash, print or mount key contents as part of this preparation step unless a separately approved credential-maintenance task requires it.
 - Verify only approved metadata such as owner, mode and expected file presence.
-- Keep key files mode §600§ and parent directories appropriately restricted.
+- Keep key files mode `600` and parent directories appropriately restricted.
 - No key values in source, YAML, logs, prompts, reports or browser responses.
 - Do not expose this directory to the Stage 1 application container.
 
@@ -764,7 +764,7 @@ Revalidate the existing application credential systems against the exact approve
 
 Requirements:
 
-- Preserve encrypted §ModelEndpoint.api_key§ behavior.
+- Preserve encrypted `ModelEndpoint.api_key` behavior.
 - Preserve OAuth/session-backed credential behavior.
 - Preserve explicitly supplied custom endpoint credentials and headers.
 - Keep the existing endpoint resolver scoped to credentials owned by the application.
@@ -800,7 +800,7 @@ Requirements:
 
 - The Broker reads the host key and performs the authenticated request.
 - Do not submit the actual key through an application form or pass it into the container.
-- Do not persist the host key into §ModelEndpoint.api_key§.
+- Do not persist the host key into `ModelEndpoint.api_key`.
 - Do not automatically create or assign an endpoint.
 - Distinguish authentication, rate limiting, server errors and transport failures.
 - Never let curated model fallback prove authentication.
@@ -938,11 +938,11 @@ The following rules apply throughout implementation.
 | Area | Status |
 |---|---|
 | 56-step discovery | COMPLETE — HISTORICAL SNAPSHOT; source/runtime findings require revalidation against the current approved source revision |
-| Existing provider architecture inspection | COMPLETE |
-| Existing credential storage inspection | COMPLETE |
+| Existing provider architecture inspection | COMPLETE — historical discovery; exact current-source revalidation required before implementation |
+| Existing credential storage inspection | COMPLETE — historical discovery; current host/container access boundary documented separately |
 | Session header security finding | VERIFIED |
 | Provider status requirements | DEFINED |
-| Current Stage 1 relationship | PROVIDER INTEGRATION EXCLUDED — no provider keys, Broker, provider API calls or external provider egress |
+| Current Stage 1 relationship | PROVIDER INTEGRATION EXCLUDED — no provider credentials exposed to the container, no Broker, provider API calls or external provider egress |
 | Seven-provider architecture | PROPOSED — FUTURE, subject to Gate 10 and separate approval |
 | Architecture documentation | THIS DOCUMENT |
 | Host-side provider credential store | Existing host-side location recorded in Phase 1.4; values are not to be read or disclosed |
