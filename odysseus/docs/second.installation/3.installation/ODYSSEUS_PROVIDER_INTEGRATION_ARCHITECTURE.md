@@ -233,7 +233,7 @@ It currently:
 - Resolves OAuth/session-backed credentials when `provider_auth_id` is present.
 - Returns the resolved base URL and API key.
 
-This is the natural foundation for the new provider credential resolution architecture.
+This is the existing application-side foundation for endpoint credential resolution. It is not the host-provider-key reader; that responsibility belongs only to the separately gated Provider Broker.
 
 The existing resolver remains the application-side boundary for the credential mechanisms it already owns: encrypted endpoint credentials and OAuth/session-backed credentials. It must **not** be extended to open the host-side managed provider key files. Under the Phase 1.4 target architecture, only the Provider Broker reads those files and performs the approved provider request. The application/Agent communicates through the Policy Gateway and Broker contract; it never receives the raw key.
 
@@ -384,6 +384,16 @@ Expected permissions:
 - No API keys in logs.
 - No API keys in prompts.
 - No API keys exposed to browser JavaScript.
+
+| Area | Location | Role | Stage 1 access |
+|---|---|---|---|
+| Host provider credentials | `/home/deck/.config/odysseus/providers/` | Existing managed provider key files, outside the repository | Host-side only; not mounted or exposed to the application container |
+| Host provider configuration/log area | `/home/deck/odysseus-box/providers/` | Proposed non-secret provider configuration and sanitized Broker logs | Proposed only; not created or mounted into the application container |
+| Odysseus application | `/app/` | Application runtime and code | Runs in the rootless Podman container; no direct host credential-file access |
+| Persistent application state | `/app/data/` (`odysseus-data` named volume) | Application database, session/authentication state and user data | Mounted into Odysseus for application state; not a host-provider-credential store |
+| Provider Broker | Placement not selected | Future sole reader of host provider keys; performs approved provider requests | Disabled; Gate 10 NOT TESTED |
+
+The host credential store and the application's persistent data volume are separate storage domains. Do not copy provider keys into `/app/data` or expose the host credential directory through a container mount.
 
 ### 3.2 Container access and the credential boundary
 
@@ -940,7 +950,7 @@ The following rules apply throughout implementation.
 | 56-step discovery | COMPLETE — HISTORICAL SNAPSHOT; source/runtime findings require revalidation against the current approved source revision |
 | Existing provider architecture inspection | COMPLETE — historical discovery; exact current-source revalidation required before implementation |
 | Existing credential storage inspection | COMPLETE — historical discovery; current host/container access boundary documented separately |
-| Session header security finding | VERIFIED |
+| Session header security finding | VERIFIED in the historical discovery; revalidate against the current approved source revision before implementation |
 | Provider status requirements | DEFINED |
 | Current Stage 1 relationship | PROVIDER INTEGRATION EXCLUDED — no provider credentials exposed to the container, no Broker, provider API calls or external provider egress |
 | Seven-provider architecture | PROPOSED — FUTURE, subject to Gate 10 and separate approval |
@@ -961,7 +971,7 @@ Implementation requires explicit approval of the relevant step.
 
 ## 12. Architectural decision record
 
-The following decisions are the current agreed direction.
+The following decisions record the current design direction. ADR-011 and ADR-012 describe audit-aligned target constraints, not an accepted Broker implementation; Gate 10 remains open.
 
 **ADR-001 — One shared provider architecture**
 
