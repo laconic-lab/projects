@@ -39,8 +39,6 @@ This document is the chronological installation record and the command ledger fo
 
 The canonical Phase 1.4 audit remains authoritative for Gate 6/Gate 7 status and all technical blockers. The installation guide remains authoritative for the approved deployment design and procedures.
 
-The canonical Phase 1.4 audit remains authoritative for Gate 6/Gate 7 status and all technical blockers. The installation guide remains authoritative for the approved deployment design and procedures.
-
 ---
 
 ## Stage 1 command ledger
