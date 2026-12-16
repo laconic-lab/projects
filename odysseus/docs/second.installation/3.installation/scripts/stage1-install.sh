@@ -231,6 +231,12 @@ TMPFS={{json .HostConfig.Tmpfs}}' "$CONTAINER"
   done
   [[ "$healthy" == "1" ]] || { echo "STOP: app health endpoint did not become ready."; return 1; }
   echo "Application health endpoint: HTTP 200 on 127.0.0.1:7011"
+  local admin_pw_meta
+  admin_pw_meta="$(podman exec "$CONTAINER" stat -c '%a:%u:%g' /app/data/.initial_admin_password)"
+  [[ "$admin_pw_meta" == "600:1000:1000" ]] || {
+    echo "STOP: one-time admin credential file is missing or has unexpected owner/mode."; return 1;
+  }
+  echo "One-time admin credential file: mode/owner verified (600:1000:1000); value not displayed."
 
   printf '\n===== 8. VERIFY IDENTITY, CONTAINMENT AND RESOURCE LIMITS =====\n'
   local effective_uid_map effective_gid_map
