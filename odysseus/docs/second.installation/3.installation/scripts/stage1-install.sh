@@ -186,7 +186,6 @@ ENV
     --stop-timeout=45 \
     --volume "$VOLUME:/app/data:rw,noexec,nosuid,nodev,nocopy" \
     --tmpfs /tmp:rw,nosuid,nodev,noexec,size=256m,mode=1777 \
-    --tmpfs /dev/shm:rw,nosuid,nodev,noexec,size=65536000,mode=1777 \
     --tmpfs /app/logs:rw,nosuid,nodev,noexec,size=16m,uid=1000,gid=1000,mode=0755 \
     --tmpfs /app/.ssh:rw,nosuid,nodev,noexec,size=4m,uid=1000,gid=1000,mode=0700 \
     --tmpfs /app/.local:rw,nosuid,nodev,noexec,size=16m,uid=1000,gid=1000,mode=0755 \
@@ -257,9 +256,12 @@ TMPFS={{json .HostConfig.Tmpfs}}' "$CONTAINER"
       echo "STOP: required tmpfs flags are missing at $target (options: $opts)."; return 1;
     }
   }
-  for target in /tmp /dev/shm /app/logs /app/.ssh /app/.local /app/.cache /app/.npm /app/bin /app/.config /app/llama.cpp /app/services/cache/search; do
+  for target in /tmp /app/logs /app/.ssh /app/.local /app/.cache /app/.npm /app/bin /app/.config /app/llama.cpp /app/services/cache/search; do
     check_tmpfs "$target"
   done
+  if podman exec "$CONTAINER" sh -c 'touch /dev/shm/.stage1-write-test' >/dev/null 2>&1; then
+    echo "STOP: /dev/shm is writable; Stage 1 expects it to remain read-only."; return 1;
+  fi
   if podman exec "$CONTAINER" awk '$5=="/var/tmp" {found=1} END {exit !found}' /proc/self/mountinfo; then
     echo "STOP: /var/tmp has a separate mount; expected it to remain on the read-only root."
     return 1
