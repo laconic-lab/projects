@@ -51,10 +51,23 @@ main() {
   command -v curl >/dev/null; command -v ss >/dev/null; command -v python3 >/dev/null
   free_kib="$(df -Pk "$HOME" | awk 'NR==2 {print $4}')"
   [[ "$free_kib" =~ ^[0-9]+$ && "$free_kib" -ge 8388608 ]] || { echo "STOP: less than 8 GiB free."; return 1; }
-  [[ ! -e "$ROOT" ]] || { echo "STOP: project root exists; inspect it first."; return 1; }
-  if podman container exists "$NAME"; then echo "STOP: container name occupied."; return 1; fi
-  if podman volume exists "$VOLUME"; then echo "STOP: volume name occupied."; return 1; fi
-  if podman network exists "$NETWORK"; then echo "STOP: network name occupied."; return 1; fi
+  if podman container exists "$NAME"; then echo "STOP: container name occupied; inspect it before proceeding."; return 1; fi
+  if [[ -e "$ROOT" ]]; then
+    [[ -d "$ROOT" && ! -L "$ROOT" && "$(stat -c '%u:%g:%a' "$ROOT")" == "1000:1000:700" ]] || { echo "STOP: existing project root does not match the expected partial Stage 1 state."; return 1; }
+    [[ -f "$ENV_FILE" && ! -L "$ENV_FILE" && "$(stat -c '%u:%g:%a' "$ENV_FILE")" == "1000:1000:600" ]] || { echo "STOP: existing Stage 1 env file is missing or has unexpected ownership/mode."; return 1; }
+    [[ -d "$ROOT/config" && -d "$ROOT/reports" && -d "$ROOT/backups" ]] || { echo "STOP: existing Stage 1 directory structure is incomplete."; return 1; }
+    echo "Reusing verified partial Stage 1 project directory."
+  fi
+  if podman volume exists "$VOLUME"; then
+    local volume_mountpoint
+    volume_mountpoint="$(podman volume inspect --format '{{.Mountpoint}}' "$VOLUME")"
+    [[ "$(podman unshare stat -c '%u:%g' "$volume_mountpoint")" == "1000:1000" ]] || { echo "STOP: existing volume ownership mismatch."; return 1; }
+    echo "Reusing verified Stage 1 volume."
+  fi
+  if podman network exists "$NETWORK"; then
+    [[ "$(podman network inspect --format '{{.Internal}}' "$NETWORK")" == true ]] || { echo "STOP: existing network is not internal."; return 1; }
+    echo "Reusing verified internal Stage 1 network."
+  fi
   if ss -H -ltn "sport = :$PORT" | grep -q .; then echo "STOP: port occupied."; return 1; fi
   printf 'Kernel=%s Podman=%s UID-map=%s GID-map=%s Free-KiB=%s\n' "$KERNEL" "$PODMAN_VERSION" "$uid_map" "$gid_map" "$free_kib"
 
@@ -69,8 +82,9 @@ print("Image arch:",d.get("Architecture"),"source:",e.get("ODYSSEUS_SOURCE_COMMI
 if d.get("Architecture")!="amd64" or e.get("ODYSSEUS_SOURCE_COMMIT")!=os.environ["SOURCE_COMMIT"]: raise SystemExit("STOP: image mismatch")
 '
 
-  install -d -m 700 "$ROOT" "$ROOT/config" "$ROOT/reports" "$ROOT/backups"
-  cat > "$ENV_FILE" <<'ENV'
+  if [[ ! -e "$ROOT" ]]; then
+    install -d -m 700 "$ROOT" "$ROOT/config" "$ROOT/reports" "$ROOT/backups"
+    cat > "$ENV_FILE" <<'ENV'
 TZ=Europe/Paris
 PYTHONUNBUFFERED=1
 AUTH_ENABLED=true
@@ -92,24 +106,33 @@ CHROMADB_HOST=127.0.0.1
 CHROMADB_PORT=8100
 CHROMADB_CONNECT_TIMEOUT=0.2
 ENV
-  chmod 600 "$ENV_FILE"
-  podman volume create --uid 1000 --gid 1000 "$VOLUME"
-  podman network create --internal "$NETWORK"
+    chmod 600 "$ENV_FILE"
+  fi
+  if podman volume exists "$VOLUME"; then
+    echo "Keeping existing Stage 1 volume."
+  else
+    podman volume create --uid 1000 --gid 1000 "$VOLUME"
+  fi
+  if podman network exists "$NETWORK"; then
+    echo "Keeping existing internal Stage 1 network."
+  else
+    podman network create --internal "$NETWORK"
+  fi
   [[ "$(podman network inspect --format '{{.Internal}}' "$NETWORK")" == true ]] || { echo "STOP: network not internal."; return 1; }
 
   local -a maps tmpfs
   maps=(--uidmap 0:1:1 --uidmap 1:2:998 --uidmap 999:1001:1 --uidmap 1000:1000:1 --uidmap 1001:1002:64535
         --gidmap 0:1:1 --gidmap 1:2:998 --gidmap 999:1001:1 --gidmap 1000:1000:1 --gidmap 1001:1002:64535)
   tmpfs=(--tmpfs /tmp:rw,nosuid,nodev,noexec,size=256m,mode=1777
-    --tmpfs /app/logs:rw,nosuid,nodev,noexec,size=16m,uid=1000,gid=1000,mode=0755
-    --tmpfs /app/.ssh:rw,nosuid,nodev,noexec,size=4m,uid=1000,gid=1000,mode=0700
-    --tmpfs /app/.local:rw,nosuid,nodev,noexec,size=16m,uid=1000,gid=1000,mode=0755
-    --tmpfs /app/.cache:rw,nosuid,nodev,noexec,size=128m,uid=1000,gid=1000,mode=0755
-    --tmpfs /app/.npm:rw,nosuid,nodev,noexec,size=16m,uid=1000,gid=1000,mode=0755
-    --tmpfs /app/bin:rw,nosuid,nodev,noexec,size=8m,uid=1000,gid=1000,mode=0755
-    --tmpfs /app/.config:rw,nosuid,nodev,noexec,size=8m,uid=1000,gid=1000,mode=0755
-    --tmpfs /app/llama.cpp:rw,nosuid,nodev,noexec,size=8m,uid=1000,gid=1000,mode=0755
-    --tmpfs /app/services/cache/search:rw,nosuid,nodev,noexec,size=16m,uid=1000,gid=1000,mode=0755)
+    --mount type=tmpfs,destination=/app/logs,tmpfs-size=16m,tmpfs-mode=0755,U=true,nosuid,nodev,noexec
+    --mount type=tmpfs,destination=/app/.ssh,tmpfs-size=4m,tmpfs-mode=0700,U=true,nosuid,nodev,noexec
+    --mount type=tmpfs,destination=/app/.local,tmpfs-size=16m,tmpfs-mode=0755,U=true,nosuid,nodev,noexec
+    --mount type=tmpfs,destination=/app/.cache,tmpfs-size=128m,tmpfs-mode=0755,U=true,nosuid,nodev,noexec
+    --mount type=tmpfs,destination=/app/.npm,tmpfs-size=16m,tmpfs-mode=0755,U=true,nosuid,nodev,noexec
+    --mount type=tmpfs,destination=/app/bin,tmpfs-size=8m,tmpfs-mode=0755,U=true,nosuid,nodev,noexec
+    --mount type=tmpfs,destination=/app/.config,tmpfs-size=8m,tmpfs-mode=0755,U=true,nosuid,nodev,noexec
+    --mount type=tmpfs,destination=/app/llama.cpp,tmpfs-size=8m,tmpfs-mode=0755,U=true,nosuid,nodev,noexec
+    --mount type=tmpfs,destination=/app/services/cache/search,tmpfs-size=16m,tmpfs-mode=0755,U=true,nosuid,nodev,noexec)
   podman create --pull=never --name "$NAME" --label io.odysseus.project=odysseus-box --label io.odysseus.stage=stage1 \
     --user 1000:1000 "${maps[@]}" --read-only --read-only-tmpfs=false --cap-drop=ALL --security-opt=no-new-privileges \
     --network="$NETWORK" --publish "127.0.0.1:$PORT:7000" --memory=2147483648b --memory-swap=2148532224b --cpus=2 --pids-limit=128 \
