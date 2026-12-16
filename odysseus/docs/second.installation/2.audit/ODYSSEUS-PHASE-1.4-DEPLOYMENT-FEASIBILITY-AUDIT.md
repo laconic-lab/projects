@@ -2,7 +2,7 @@
 
 > **Canonical living audit · Second rebuild · ChatGPT continuity handoff**
 >
-> **Version:** 3.56  
+> **Version:** 3.57  
 > **Record date:** 2026-12-16  
 > **Status:** ACTIVE — IMPLEMENTATION AUTHORIZED WITH GATED EXECUTION; user authorization recorded in §18.6 (2026-12-16)  
 > **Canonical path:** `odysseus/docs/second.installation/2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md`
@@ -2821,7 +2821,7 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Project:** Odysseus second rebuild — Audit 2 / Phase 1.4 deployment feasibility.
 
-**Canonical version:** 3.56. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
+**Canonical version:** 3.57. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
 
 **Audit status:** ACTIVE — staged implementation authorized by the user's explicit decision on 2026-12-16. Gate statuses remain evidence-based and unchanged unless new tests justify a transition.
 
@@ -6173,12 +6173,15 @@ The script tests the app health endpoint, effective UID/GID maps, process identi
 A failed acceptance test stops only the exact Stage 1 container and preserves the data volume, network, project root and report. It performs no broad cleanup. The script does not use sudo, Distrobox, host bind mounts, host sockets, devices, package installation, SteamOS system-file changes, ChromaDB, SearXNG, provider credentials, external egress or autostart.
 
 **Execution status:** script prepared and reviewed in source; it has **not** been run on the Deck. No image pull or host resource creation has yet occurred. The user has authorized installation, but runtime acceptance remains pending. Gate 6 remains OPEN and Gate 7 remains blocked until the exact image passes its runtime tests.
+
+Podman's [v6.0.2 `podman create` documentation](https://docs.podman.io/en/v6.0.2/markdown/podman-create.1.html) defines `--memory-swap` as the total memory-plus-swap ceiling and requires it to exceed `--memory`. The script sets `--memory=2147483648b` and `--memory-swap=2148532224b`, leaving exactly 1,048,576 bytes (1 MiB) for swap; it verifies `memory.swap.max=1048576` inside the container.
 ## 19. Change log
 
 Entries are ordered by version, newest first. Each row records one canonical-document revision; runtime-test results are distinguished from read-only reviews and documentation-only changes in the entry text.
 
 | Version | Date | Change |
 |---|---|---|
+| 3.57 | 2026-12-16 | Added the exact Podman 6.0.2 `podman create` reference for total-memory-plus-swap semantics and recorded the byte-exact 2 GiB memory / 1 MiB swap calculation used by the Stage 1 script. |
 | 3.56 | 2026-12-16 | Reconciled the audit's top-level authority/verdict language with the user's explicit 2026-12-16 Stage 1 authorization. Clarified that authorization does not pass Gate 6/7 or admit later capabilities; historical no-authorization statements remain tied to their dated decisions. |
 | 3.55 | 2026-12-16 | Corrected the Stage 1 Podman memory-swap setting: Podman interprets --memory-swap as total memory plus swap and requires it to exceed --memory. The installer now sets 2049 MiB total against a 2048 MiB memory limit, capping swap at 1 MiB, and verifies memory.swap.max=1048576. |
 | 3.54 | 2026-12-16 | Corrected the Stage 1 swap ceiling to 1 MiB above the 2 GiB memory limit, matching Podman's total-memory-plus-swap semantics; installer verifies memory.swap.max=1048576. This prevents the app container from consuming host swap during the restricted bootstrap; the installer verifies the cgroup value. No host execution yet. |
