@@ -1,0 +1,221 @@
+deck@Laco ~$ checkbox
+
+STEAM DECK — CHECKBOX STATUS
+------------------------------------------------------------
+PROTECTED COMPONENTS
+SSH service: [OK] active
+SSH port 22 listener: [OK] listening
+Pi-hole Podman container (pihole): [OK] running — protected
+Pi-hole Distrobox (pihole-box): exited — protected
+------------------------------------------------------------
+KNOWN PROJECT SERVICES
+LocalAI / Shyrka services: container is exited
+LocalAI WebUI:  http://192.168.1.161:3000/
+Shyrka Center:  http://192.168.1.161:8765/
+Stable-box: exited
+Odysseus Stage 1 container (odysseus-box): [OK] running
+Odysseus health (host loopback :7011): [OK] healthy
+Odysseus UI (Deck only): http://127.0.0.1:7011/
+Mint client access: start the SSH tunnel on Mint (local port 17011).
+------------------------------------------------------------
+DISTROBOX INVENTORY
+ID           | NAME                 | STATUS             | IMAGE                         
+605228eaaac3 | pihole-box           | Exited (143) 6 weeks ago | docker.io/library/archlinux:latest
+0c30b0b7ac65 | Stable-box           | Exited (143) 6 weeks ago | docker.io/library/ubuntu:24.04
+5488fb87912a | localai-box          | Exited (143) 6 weeks ago | docker.io/library/ubuntu:24.04
+------------------------------------------------------------
+PODMAN CONTAINER INVENTORY
+NAMES            STATUS                     PORTS
+pihole-box       Exited (143) 6 weeks ago   
+pihole           Up 2 days                  192.168.1.161:53->53/tcp, 192.168.1.161:8080->80/tcp, 192.168.1.161:8443->443/tcp, 192.168.1.161:53->53/udp, 67/udp, 123/udp
+Stable-box       Exited (143) 6 weeks ago   
+localai-box      Exited (143) 6 weeks ago   
+windows-pro-box  Exited (0) 19 minutes ago  192.168.1.161:3389->3389/tcp, 192.168.1.161:8006->8006/tcp
+odysseus-box     Up 11 hours                127.0.0.1:7011->7000/tcp
+------------------------------------------------------------
+Unknown boxes are displayed for visibility but are never auto-stopped.
+SSH and both Pi-hole components are excluded from shutdown actions.
+Odysseus is status-only here; use its dedicated lifecycle scripts.
+
+SHUTDOWN OPTIONS
+y = ask about eligible services and boxes one by one
+a = stop supported services, then eligible boxes
+Enter = exit without changes
+Choose [y/a/Enter]: 
+No changes requested.
+deck@Laco ~$ cd odysseus-box/
+deck@Laco odysseus-box$ cd config
+deck@Laco config$ ls
+odysseus-health.sh  odysseus-logs.sh  odysseus-start.sh  odysseus-status.sh  odysseus-stop.sh  stage1.env
+deck@Laco config$ ./odysseus-status.sh 
+ODYSSEUS — STAGE 1 STATUS
+----------------------------------------
+Container: odysseus-box
+State:     running
+Image:     ghcr.io/odysseus-dev/odysseus@sha256:4837cfad77b313133951a184f7cec2cf19ed4221a9ccd391f2b7f32adc66e1b6
+Networks:  odysseus-internal 
+Mounts:    odysseus-data -> /app/data (volume) 
+Ports:     {"7000/tcp":[{"HostIp":"127.0.0.1","HostPort":"7011"}]}
+Liveness:  HEALTHY (http://127.0.0.1:7011/api/health)
+----------------------------------------
+Persistent volume and network are status-only; this script never changes them.
+deck@Laco config$ ./odysseus-health.sh 
+Checking Odysseus liveness at http://127.0.0.1:7011/api/health ...
+{"status":"healthy","timestamp":"2026-12-16T12:17:53.594278+00:00"}
+[OK] Liveness endpoint returned HTTP success.
+Note: /api/health is a liveness check, not authenticated application readiness.
+deck@Laco config$ ./odysseus-stop.sh 
+[OK] odysseus-box stopped. Persistent data and network were left untouched.
+deck@Laco config$ checkbox
+
+STEAM DECK — CHECKBOX STATUS
+------------------------------------------------------------
+PROTECTED COMPONENTS
+SSH service: [OK] active
+SSH port 22 listener: [OK] listening
+Pi-hole Podman container (pihole): [OK] running — protected
+Pi-hole Distrobox (pihole-box): exited — protected
+------------------------------------------------------------
+KNOWN PROJECT SERVICES
+LocalAI / Shyrka services: container is exited
+LocalAI WebUI:  http://192.168.1.161:3000/
+Shyrka Center:  http://192.168.1.161:8765/
+Stable-box: exited
+Odysseus Stage 1 container (odysseus-box): exited
+Odysseus UI (Deck only): http://127.0.0.1:7011/
+Mint client access: start the SSH tunnel on Mint (local port 17011).
+------------------------------------------------------------
+DISTROBOX INVENTORY
+ID           | NAME                 | STATUS             | IMAGE                         
+605228eaaac3 | pihole-box           | Exited (143) 6 weeks ago | docker.io/library/archlinux:latest
+0c30b0b7ac65 | Stable-box           | Exited (143) 6 weeks ago | docker.io/library/ubuntu:24.04
+5488fb87912a | localai-box          | Exited (143) 6 weeks ago | docker.io/library/ubuntu:24.04
+------------------------------------------------------------
+PODMAN CONTAINER INVENTORY
+NAMES            STATUS                     PORTS
+pihole-box       Exited (143) 6 weeks ago   
+pihole           Up 2 days                  192.168.1.161:53->53/tcp, 192.168.1.161:8080->80/tcp, 192.168.1.161:8443->443/tcp, 192.168.1.161:53->53/udp, 67/udp, 123/udp
+Stable-box       Exited (143) 6 weeks ago   
+localai-box      Exited (143) 6 weeks ago   
+windows-pro-box  Exited (0) 31 minutes ago  192.168.1.161:3389->3389/tcp, 192.168.1.161:8006->8006/tcp
+odysseus-box     Exited (0) 13 seconds ago  127.0.0.1:7011->7000/tcp
+------------------------------------------------------------
+Unknown boxes are displayed for visibility but are never auto-stopped.
+SSH and both Pi-hole components are excluded from shutdown actions.
+Odysseus is status-only here; use its dedicated lifecycle scripts.
+
+SHUTDOWN OPTIONS
+y = ask about eligible services and boxes one by one
+a = stop supported services, then eligible boxes
+Enter = exit without changes
+Choose [y/a/Enter]: 
+No changes requested.
+deck@Laco config$ ./odysseus-start.sh 
+[OK] Started odysseus-box.
+[OK] Odysseus liveness endpoint is healthy: http://127.0.0.1:7011/api/health
+UI: http://127.0.0.1:7011/
+deck@Laco config$ ./odysseus-logs.sh 
+INFO:     10.89.0.3:36164 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:36176 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:36174 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:48396 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:46794 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     10.89.0.3:40328 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:40332 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:40344 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:42078 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:42100 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:42084 - "GET /api/notes HTTP/1.1" 304 Not Modified
+INFO:     10.89.0.3:42090 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:55892 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:55908 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:55894 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:58898 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:58912 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:58910 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:36528 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:36520 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:36506 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:51442 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:51470 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:51454 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:57628 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:57634 - "GET /api/notes HTTP/1.1" 304 Not Modified
+INFO:     10.89.0.3:57650 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:57638 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:59050 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:59070 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:59062 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:49412 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:49418 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:49430 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:33298 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:33312 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:33308 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     10.89.0.3:40338 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     10.89.0.3:36880 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     10.89.0.3:47416 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.3:47434 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.3:47422 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+2026-12-16 13:18:36,150 - app - INFO - Application shutting down...
+2026-12-16 13:18:36,151 - src.task_scheduler - INFO - Task scheduler stopped
+2026-12-16 13:18:36,151 - app - INFO - Application shutdown complete
+INFO:     Application shutdown complete.
+INFO:     Finished server process [1]
+  [ok] data/
+  [ok] data/uploads/
+  [ok] data/personal_docs/
+  [ok] data/personal_uploads/
+  [ok] data/tts_cache/
+  [ok] data/generated_images/
+  [ok] data/deep_research/
+  [ok] data/chroma/
+  [ok] data/rag/
+  [ok] data/memory_vectors/
+  [ok] data/agent_workspace/
+  [ok] logs/
+  [skip] .env already exists
+  [ok] Database initialized
+  [skip] auth.json already exists
+2026-12-16 13:19:08,120 - core.auth - INFO - Auth config loaded
+2026-12-16 13:19:08,121 - core.auth - INFO - Loaded 2 session(s) from disk
+2026-12-16 13:19:08,122 - app - INFO - Auth middleware enabled (AUTH_ENABLED=true)
+2026-12-16 13:19:08,364 - services.youtube.youtube_handler - INFO - YouTube transcript API available
+2026-12-16 13:19:09,546 - src.rag_vector - ERROR - VectorRAG init failed: ChromaDB is not reachable at 127.0.0.1:8100. Start the ChromaDB service (e.g. `docker compose up chromadb`) or set CHROMADB_HOST / CHROMADB_PORT to point at a running instance.
+2026-12-16 13:19:09,547 - src.rag_singleton - WARNING - VectorRAG created but not healthy, will retry later
+2026-12-16 13:19:09,547 - app - INFO - Vector document RAG not available at startup (ChromaDB may not be reachable yet — routes will retry lazily)
+2026-12-16 13:19:10,138 - core.session_manager - INFO - Loaded 0 session(s) (metadata only)
+2026-12-16 13:19:10,156 - src.personal_docs - INFO - Refreshed index: 0 documents from 1 directories
+2026-12-16 13:19:10,157 - src.memory_vector - ERROR - MemoryVectorStore init failed: ChromaDB is not reachable at 127.0.0.1:8100. Start the ChromaDB service (e.g. `docker compose up chromadb`) or set CHROMADB_HOST / CHROMADB_PORT to point at a running instance.
+2026-12-16 13:19:10,158 - src.app_initializer - WARNING - MemoryVectorStore DEGRADED: ChromaDB vector memory unavailable
+2026-12-16 13:19:10,158 - src.research_handler - INFO - Legacy research_engine.py not found — DeepResearcher only
+2026-12-16 13:19:10,173 - app - INFO - TTS service initialized (provider managed via admin settings)
+2026-12-16 13:19:11,726 - app - INFO - STT service initialized (provider managed via settings)
+2026-12-16 13:19:12,146 - app - INFO - MCP routes initialized
+2026-12-16 13:19:12,146 - app - INFO - AI interaction tools initialized (session, memory, RAG, UI control)
+2026-12-16 13:19:12,166 - app - INFO - Webhook & API token routes initialized
+2026-12-16 13:19:12,392 - routes.email.email_pollers - INFO - In-process email pollers disabled (ODYSSEUS_INPROCESS_POLLERS=0); drive `odysseus-mail poll-scheduled` externally.
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+2026-12-16 13:19:12,520 - app - INFO - Application starting up...
+2026-12-16 13:19:12,521 - app - INFO - Acquired single-writer deployment lock (/app/data/odysseus.lock)
+2026-12-16 13:19:12,537 - src.bg_monitor - INFO - Background-job monitor started (poll 5s)
+2026-12-16 13:19:12,545 - app - INFO - Tool index prewarm disabled (ODYSSEUS_TOOL_INDEX_PREWARM=0)
+2026-12-16 13:19:12,545 - app - INFO - Model endpoint warmups disabled (set ODYSSEUS_STARTUP_WARMUPS=1 to enable)
+2026-12-16 13:19:12,631 - app - INFO - In-process task scheduler disabled (ODYSSEUS_INPROCESS_TASKS=0); drive task firing externally (e.g. cron).
+2026-12-16 13:19:12,637 - app - INFO - Application startup complete
+2026-12-16 13:19:12,644 - src.builtin_mcp - INFO - Built-in MCP servers disabled via ODYSSEUS_DISABLE_MCP
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:7000 (Press CTRL+C to quit)
+2026-12-16 13:19:12,658 - src.process_reaper - INFO - process_reaper: startup reconciliation {'mechanism': 'procfs', 'grants': {'seen': 0, 'torn_down': 0, 'already_gone': 0, 'foreign': 0, 'unverifiable': 0, 'failed': 0}, 'bg_jobs': {'seen': 0, 'retired': 0, 'kept': 0}, 'agent_tmux': {'seen': 0, 'torn_down': 0, 'unverifiable': 0, 'failed': 0}, 'foreground_publications_retired': 0}
+INFO:     10.89.0.4:60130 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     10.89.0.4:48840 - "GET /api/tasks/notifications HTTP/1.1" 200 OK
+INFO:     10.89.0.4:48842 - "GET /api/notes HTTP/1.1" 304 Not Modified
+INFO:     10.89.0.4:48846 - "GET /api/email/urgency-state HTTP/1.1" 200 OK
+INFO:     10.89.0.4:48856 - "GET /api/email/unread-state?folder=INBOX HTTP/1.1" 200 OK
+deck@Laco config$ copysshlog
+deck@Laco config$ copysshlog
+deck@Laco config$ 
+
