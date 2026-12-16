@@ -66,7 +66,7 @@ main() {
 
   printf '===== 1. HOST AND ROOTLESS PODMAN PREFLIGHT =====\n'
   [[ "$(uname -m)" == "x86_64" ]] || { echo "STOP: expected x86_64 host."; return 1; }
-  grep -Eq '^VERSION_ID="?3\\.9\\.8"?
+  grep -Eq '^VERSION_ID="?3\.9\.8"?$' /etc/os-release || {
     echo "STOP: SteamOS build differs from the reviewed baseline."; return 1;
   }
   [[ "$(uname -r)" == "$EXPECTED_KERNEL" ]] || {
