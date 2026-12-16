@@ -2,7 +2,7 @@
 
 > **Canonical living audit · Second rebuild · ChatGPT continuity handoff**
 >
-> **Version:** 3.51  
+> **Version:** 3.52  
 > **Record date:** 2026-12-16  
 > **Status:** ACTIVE — IMPLEMENTATION AUTHORIZED WITH GATED EXECUTION; user authorization recorded in §18.6 (2026-12-16)  
 > **Canonical path:** `odysseus/docs/second.installation/2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md`
@@ -2821,7 +2821,7 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Project:** Odysseus second rebuild — Audit 2 / Phase 1.4 deployment feasibility.
 
-**Canonical version:** 3.51. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
+**Canonical version:** 3.52. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
 
 **Audit status:** ACTIVE — staged implementation authorized by the user's explicit decision on 2026-12-16. Gate statuses remain evidence-based and unchanged unless new tests justify a transition.
 
@@ -2837,7 +2837,7 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Temporary-filesystem policy (§18.11):** `/tmp` is bounded writable tmpfs, `mode=1777`, `rw,nosuid,nodev,noexec,size=256MiB`; `/var/tmp` receives no writable access and remains covered by the read-only root (explicitly prevent an automatic writable tmpfs override); `/dev/shm` remains bounded writable tmpfs with `rw,nosuid,nodev,noexec,size=65536000` bytes. The `/tmp` cap is a design ceiling, not proof of safe memory usage; Gate 7 must include tmpfs usage in the enforced memory budget. Actual image/runtime compatibility and `noexec` enforcement remain to be validated before installation. No direct app-source `/var/tmp` or `/dev/shm` use was found, and third-party dependency tracing is incomplete.
 
-**Next dependency:** prepare and execute the authorized Stage 1 restricted core-app bootstrap using the exact 0c0309a... multi-arch image digest, explicit MAP-F UID/GID mappings, one /app/data named volume, bounded tmpfs for other upstream-required writable roots, loopback-only publication and an internal no-egress network. No ChromaDB/SearXNG, provider credentials, external egress, host mounts, MCP or autonomous shell/Python capability in Stage 1. Runtime startup, health, identity, read-only root, mount and lifecycle acceptance remain to be tested.
+**Next dependency:** run the committed Stage 1 installer script after reviewing it. It performs strict read-only host/runtime preflight, then pulls and verifies the immutable image, creates only the approved project root/volume/internal network/container, and tests non-root identity, read-only root, writable mounts, cgroups, egress, loopback and manual persistence. If any baseline check differs, it aborts without bypassing the mismatch. The script has not been run on the Deck.
 ### 18.1 What is already established
 
 1. Default rootless mapping places container root on host UID 1000; do not accept it as the preferred boundary.
@@ -6140,7 +6140,7 @@ The authorization does not approve unrelated host changes, privileged containers
 - Identity: explicit MAP-F UID/GID mappings already accepted in §§18.5.7–18.5.10; container process 1000:1000; no --userns=auto, --userns=nomap or default implicit mapping.
 - Root filesystem: read-only; all capabilities dropped; no-new-privileges; rootless Podman.
 - Persistence: one named volume odysseus-data at /app/data, created with container-visible UID/GID 1000:1000. No host directory bind mounts.
-- Ephemeral writable roots: bounded tmpfs at the nine additional paths listed above, plus bounded /tmp and /dev/shm; /var/tmp receives no writable mount. Initial size ceilings are provisional and must be measured against the Stage 1 startup/health workload before acceptance.
+- Ephemeral writable roots: bounded tmpfs at the nine additional application paths listed above plus /tmp (256 MiB). /dev/shm and /var/tmp remain read-only in Stage 1 because browser/ML shared-memory workloads are excluded. The /tmp ceiling is provisional and must be measured against the Stage 1 startup/health workload before acceptance.
 - Network: dedicated Podman internal network odysseus-internal, no external egress; publish only 127.0.0.1:7011 to container port 7000. No LAN binding, host-gateway, host DNS, or external provider connectivity.
 - Runtime: manual start/stop only; no restart policy, systemd unit or boot autostart. Initial candidate ceilings are 2 GiB memory, 2 CPUs and 128 PIDs; validate actual cgroup enforcement and startup footprint before treating them as accepted.
 - Disabled/not configured: ChromaDB, SearXNG, provider API keys, LocalAI route, built-in MCP, custom MCP servers, background task runner, email pollers, host Docker access, native Agent shell/Python (fails closed because Bubblewrap is absent), and unattended integrations.
@@ -6150,7 +6150,7 @@ The authorization does not approve unrelated host changes, privileged containers
 
 1. Pull exact digest and verify image architecture plus embedded source commit before creating any runtime resource.
 2. Create only the approved project root, named volume, internal network and app container; inspect all resources before starting.
-3. Verify effective UID/GID maps, process UID/GID 1000:1000, zero added capabilities, no-new-privileges, read-only root, exact tmpfs mounts, /var/tmp read-only and no host bind/socket/device mounts.
+3. Verify the exact effective MAP-F UID/GID maps, process UID/GID 1000:1000, zero added capabilities, no-new-privileges, read-only root, exact tmpfs mounts, persistent /app/data noexec/nosuid/nodev, /dev/shm and /var/tmp read-only, and no host bind/socket/device mounts.
 4. Verify cgroup memory/CPU/PID limits are active, not merely requested.
 5. Verify the app healthcheck, authenticated first login, readiness, SQLite persistence across a manual restart, and that the one-time password file is removed after first login.
 6. Verify native Agent shell/Python attempts return containment-unavailable without spawning a process; verify built-in MCP is disabled and no external MCP server is configured.
@@ -6158,12 +6158,28 @@ The authorization does not approve unrelated host changes, privileged containers
 8. Verify manual stop/start and exact rollback. Keep the data volume until backup/restore acceptance exists; do not prune or remove resources broadly.
 
 **Disposition:** the current upstream image is a STAGE 1 CANDIDATE, not yet accepted. Installation is authorized. Gate 6 remains OPEN until exact image mount/startup and workload tests pass. Gate 7 remains blocked until cgroup and tmpfs resource enforcement is demonstrated. Gates 8–14 remain incomplete as shown in §12. No Stage 1 host action has yet occurred.
+### 18.20 Stage 1 installer script prepared (2026-12-16)
+
+The controlled script is committed at:
+
+- [stage1-install.sh](https://github.com/laconic-lab/projects/blob/main/odysseus/docs/second.installation/3.installation/scripts/stage1-install.sh)
+
+It is designed for the recorded SteamOS 3.9.8 / kernel 7.2.15 / rootless Podman 6.0.2 baseline. It verifies the SteamOS version, kernel, Podman version, rootless mode, parent UID/GID maps, available storage, project-root absence, resource-name availability and host port 7011 before it pulls the image or creates deployment resources. A mismatch causes a stop; it does not repair or bypass the baseline.
+
+If preflight passes, the script pulls the exact digest from §18.19, verifies AMD64 architecture and embedded source commit, creates the proposed project root and non-secret configuration, then creates only the named volume, internal network and Stage 1 container. It uses the explicit MAP-F UID/GID maps, non-root process identity, read-only root, all capabilities dropped, no-new-privileges, persistent data volume with noexec/nosuid/nodev, bounded tmpfs for the upstream writable roots, and read-only /dev/shm and /var/tmp. It binds only 127.0.0.1:7011 to container port 7000 and does not configure a restart policy.
+
+The script tests the app health endpoint, effective UID/GID maps, process identity, zero CapEff, NoNewPrivs, read-only root, mount flags, cgroup memory/CPU/PID limits, blocked public TCP egress, exact loopback listener and data-volume persistence across manual stop/start. It writes a timestamped report to the Deck Desktop. The one-time administrator password is not printed; the script prints only the command for the user to retrieve it locally.
+
+A failed acceptance test stops only the exact Stage 1 container and preserves the data volume, network, project root and report. It performs no broad cleanup. The script does not use sudo, Distrobox, host bind mounts, host sockets, devices, package installation, SteamOS system-file changes, ChromaDB, SearXNG, provider credentials, external egress or autostart.
+
+**Execution status:** script prepared and reviewed in source; it has **not** been run on the Deck. No image pull or host resource creation has yet occurred. The user has authorized installation, but runtime acceptance remains pending. Gate 6 remains OPEN and Gate 7 remains blocked until the exact image passes its runtime tests.
 ## 19. Change log
 
 Entries are ordered by version, newest first. Each row records one canonical-document revision; runtime-test results are distinguished from read-only reviews and documentation-only changes in the entry text.
 
 | Version | Date | Change |
 |---|---|---|
+| 3.52 | 2026-12-16 | Committed the Stage 1 restricted installer script. Added strict SteamOS/kernel/Podman/MAP-F preflight, immutable digest/source verification, explicit five-segment UID/GID mapping, read-only root, noexec/nosuid/nodev persistent data, bounded tmpfs, read-only /dev/shm and /var/tmp, internal no-egress networking, loopback-only publication, cgroup/health/mount/egress/persistence tests, and failure preservation. No host execution yet; Gate 6 OPEN and Gate 7 blocked. |
 | 3.51 | 2026-12-16 | Refreshed PF-06 to active upstream commit 0c0309a147b96bdae32bd158464147be22be5c75 (1.0.4-dev.s1), recorded the successful CI/native-test/CodeQL/publish runs and immutable multi-arch image digest sha256:4837cfad..., and defined a restricted Stage 1 core-app candidate. Captured direct non-root startup, exact writable-root contract, fail-closed Bubblewrap limitation, MCP/app_api restrictions, internal no-egress network and initial resource ceilings. No image pull, build, host resource creation or runtime test; Gate 6 OPEN and Gate 7 blocked. |
 | 3.50 | 2026-12-16 | Superseded the historical conditional installation-authorization rule with the user's explicit authorization for staged Odysseus implementation. Defined scope boundaries, preserved unresolved gate statuses, and changed the next action to source-baseline reconciliation and a restricted core-app deployment contract. No technical gate was marked PASS by authorization alone. |
 | 3.49 | 2026-12-06 | Added §18.17 targeted pinned-source inventory of additional temporary producers and distinct resource classes: local STT, scheduled email PDF attachment extraction, memory import, writing-style document extraction, LibreOffice conversion, PDF form render/export, persistent compose staging, optional GFPGAN model cache, browser subprocess output spooling, and detached shell/Cookbook artifacts. Distinguished ephemeral `/tmp` work from in-memory uploads/decoding, persistent caches/staging and operational logs; recorded response-background-cleanup and worker-lifetime reservation requirements. Defined the next Gate 6 task as an enabled-feature admission matrix and reservation/lifecycle interface, without selecting numeric limits. Kept Chroma 1.5.9 blocked, `/tmp` 256 MiB provisional, Gate 6 OPEN, Gate 7 blocked, runtime counter 3/5 and installation NOT AUTHORIZED. Read-only source review only; no runtime test or host/resource change. |
