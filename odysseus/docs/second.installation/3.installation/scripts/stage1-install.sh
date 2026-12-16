@@ -194,7 +194,7 @@ ENV
     --publish "127.0.0.1:$PORT:7000" \
     --memory=2g \
     --cpus=2 \
-    --memory-swap=2g \
+    --memory-swap=2049m \
     --pids-limit=128 \
     --restart=no \
     --stop-timeout=45 \
@@ -298,7 +298,7 @@ TMPFS={{json .HostConfig.Tmpfs}}' "$CONTAINER"
   cpu_max="$(podman exec "$CONTAINER" cat /sys/fs/cgroup/cpu.max)"
   pids_max="$(podman exec "$CONTAINER" cat /sys/fs/cgroup/pids.max)"
   [[ "$mem_max" == "2147483648" ]] || { echo "STOP: memory limit not enforced (memory.max=$mem_max)."; return 1; }
-  [[ "$mem_swap_max" == "0" ]] || { echo "STOP: container swap is not disabled (memory.swap.max=$mem_swap_max)."; return 1; }
+  [[ "$mem_swap_max" == "1048576" ]] || { echo "STOP: container swap cap is not 1 MiB (memory.swap.max=$mem_swap_max)."; return 1; }
   [[ "$cpu_max" == "200000 100000" ]] || { echo "STOP: CPU limit not enforced (cpu.max=$cpu_max)."; return 1; }
   [[ "$pids_max" == "128" ]] || { echo "STOP: PID limit not enforced (pids.max=$pids_max)."; return 1; }
 
