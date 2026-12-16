@@ -417,7 +417,7 @@ On capacity exhaustion, the design must reject before expensive work starts, ret
 
 ## 6.7 Current Phase 1.4 handoff — 2026-12-16
 
-The canonical audit is **v3.57**. It is ACTIVE — STAGED IMPLEMENTATION AUTHORIZED.
+The canonical audit is **v3.58**. It is ACTIVE — STAGED IMPLEMENTATION AUTHORIZED.
 
 The latest audit blockers and constraints carried into this guide are:
 
@@ -471,6 +471,8 @@ If preflight passes, it:
 - starts the app and verifies health, identity, capabilities, mount flags, cgroup memory/CPU/PID limits and the 1 MiB swap cap, egress denial, loopback listener and data persistence across a manual restart.
 
 The script writes a timestamped report to Desktop, verifies that the generated one-time administrator password file has mode 0600 and owner 1000:1000, and does not print the password value. It prints a local command for retrieving the one-time password from the protected volume; retrieve it before first login and store it in the user's password manager. Never paste the password into this chat or a report.
+
+The committed script's exact GitHub blob passed `bash -n` syntax validation (blob SHA `b540bc93edbebebfc0c575a1958b6c871fab05d5`). Re-run `bash -n` on the downloaded copy before execution; this checks syntax only, not host/runtime compatibility. ShellCheck was unavailable and was not run.
 
 Download, inspect and syntax-check before execution; do not pipe a remote script directly into Bash:
 
