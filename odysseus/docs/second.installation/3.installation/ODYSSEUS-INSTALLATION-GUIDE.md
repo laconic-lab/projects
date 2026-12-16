@@ -417,7 +417,7 @@ On capacity exhaustion, the design must reject before expensive work starts, ret
 
 ## 6.7 Current Phase 1.4 handoff — 2026-12-16
 
-The canonical audit is **v3.58**. It is ACTIVE — STAGED IMPLEMENTATION AUTHORIZED.
+The canonical audit is **v3.59**. It is ACTIVE — STAGED IMPLEMENTATION AUTHORIZED.
 
 The latest audit blockers and constraints carried into this guide are:
 
@@ -461,18 +461,18 @@ Do not mark Gate 6 or Gate 7 PASS from the disposable MOUNT-02 probe. The exact 
 
 The controlled Stage 1 installer is [scripts/stage1-install.sh](scripts/stage1-install.sh).
 
-It performs a strict host/runtime preflight before any deployment resource is created. If the SteamOS version, kernel, Podman version, rootless parent UID/GID map, free storage, project-root state, resource names or host port differ from the reviewed baseline, it stops without trying to repair or bypass the difference.
+It performs a strict host/runtime preflight before deployment. If the SteamOS version, kernel, Podman version, rootless parent UID/GID map, free storage, project-root state, resource state or host port differ from the reviewed baseline, it stops without trying to repair or bypass the difference. It can resume only the exact partial state created by the first Stage 1 attempt: a mode-0700 deck-owned project root with the expected mode-0600 env file and directory structure, the `odysseus-data` volume owned by 1000:1000, and the `odysseus-internal` network confirmed internal. It refuses an existing container or unexpected resource state.
 
 If preflight passes, it:
 - pulls the exact multi-architecture image digest in §3.3 and verifies the embedded source commit;
 - creates /home/deck/odysseus-box and a non-secret mode-0600 environment file;
-- creates only the odysseus-data named volume and odysseus-internal network;
-- creates the container using explicit MAP-F UID/GID mappings, process UID/GID 1000:1000, read-only root, all capabilities dropped, no-new-privileges, no host binds, noexec/nosuid/nodev on persistent data, bounded tmpfs overlays, internal no-egress networking and loopback-only publication;
+- creates or validates/reuses only the odysseus-data named volume and odysseus-internal network;
+- creates the container using explicit MAP-F UID/GID mappings, process UID/GID 1000:1000, read-only root, all capabilities dropped, no-new-privileges, no host binds, noexec/nosuid/nodev on persistent data, bounded tmpfs overlays (Podman `--mount type=tmpfs` with `U=true` ownership), internal no-egress networking and loopback-only publication;
 - starts the app and verifies health, identity, capabilities, mount flags, cgroup memory/CPU/PID limits and the 1 MiB swap cap, egress denial, loopback listener and data persistence across a manual restart.
 
 The script writes a timestamped report to Desktop, verifies that the generated one-time administrator password file has mode 0600 and owner 1000:1000, and does not print the password value. It prints a local command for retrieving the one-time password from the protected volume; retrieve it before first login and store it in the user's password manager. Never paste the password into this chat or a report.
 
-The committed script's exact GitHub blob passed `bash -n` syntax validation (blob SHA `b540bc93edbebebfc0c575a1958b6c871fab05d5`). Re-run `bash -n` on the downloaded copy before execution; this checks syntax only, not host/runtime compatibility. ShellCheck was unavailable and was not run.
+The initial script blob `b540bc93edbebebfc0c575a1958b6c871fab05d5` failed on the Deck at container creation because Podman rejected `uid=1000` in the `--tmpfs` options. The immutable image was pulled and verified; the project root, env file, named volume and internal network were created and must be preserved. The revised script blob is `4a18515eb8001370cd278b8548e992c4c7efad68`; it switches the application tmpfs mounts to `--mount type=tmpfs` with `U=true` and supports guarded reuse of the exact partial resources. This revision has not yet passed `bash -n` or been executed. Run `bash -n` on the downloaded copy before execution. ShellCheck remains unavailable/not run.
 
 Download, inspect and syntax-check before execution; do not pipe a remote script directly into Bash:
 
@@ -481,7 +481,7 @@ Download, inspect and syntax-check before execution; do not pipe a remote script
     less /tmp/odysseus-stage1-install.sh
     bash /tmp/odysseus-stage1-install.sh
 
-A failure after resource creation stops only the exact Stage 1 container and preserves the volume, network, project root and report for diagnosis. Do not rerun the script or remove resources until the failure has been reviewed. The script does not install host packages, use sudo/Distrobox, configure provider credentials, enable external egress, create ChromaDB/SearXNG, add host mounts/sockets/devices, or configure autostart.
+A failure after resource creation stops only the exact Stage 1 container and preserves the volume, network, project root and report for diagnosis. After the 2026-12-16 mount-option failure, the revised script is specifically designed to validate and reuse those exact partial resources. Do not remove them or use broad cleanup. The script does not install host packages, use sudo/Distrobox, configure provider credentials, enable external egress, create ChromaDB/SearXNG, add host mounts/sockets/devices, or configure autostart.
 
 
 ## 7. Stage-specific installation prerequisites and stop conditions
