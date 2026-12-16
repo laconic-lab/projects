@@ -7,7 +7,9 @@
 **Architecture target:** Seven cloud providers  
 **Discovery status:** 56-step investigation completed  
 **Implementation status:** Not started  
-**Document location:** `/home/deck/OdysseusRecovery/`
+**Canonical repository path:** `odysseus/docs/second.installation/3.installation/ODYSSEUS_PROVIDER_INTEGRATION_ARCHITECTURE.md`  
+**Deployment relationship:** Future capability; excluded from the restricted Stage 1 deployment  
+**Credential boundary:** Provider Broker proposed; Phase 1.4 Gate 10 remains NOT TESTED
 
 ---
 
@@ -49,6 +51,14 @@ The intention is to build one shared provider architecture, then onboard each pr
 - Preserve existing local providers and functionality.
 - Make changes incrementally and test each step.
 
+### 1.1 Current deployment boundary and document authority
+
+This document describes a **future provider-integration capability**. It does not describe the restricted Stage 1 runtime and does not authorize provider access, code changes, credential access, new mounts, network changes or background services.
+
+The current installation design is direct rootless Podman, not Distrobox. Stage 1 exposes the application only through its approved loopback endpoint, uses the dedicated internal no-egress network, has no host bind mounts or host-home mount, and excludes provider API keys and external provider connectivity. Provider integration is therefore deferred until its own security and acceptance gates are satisfied.
+
+The governing documents are the [Installation & Deployment Guide](ODYSSEUS-INSTALLATION-GUIDE.md) and the [Phase 1.4 Deployment Feasibility & Security Audit](../2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md). The audit remains authoritative for evidence, blockers and gate status. Its target architecture has a Policy Gateway and Provider Broker; the Broker is the sole reader of host-side provider credentials and performs approved provider requests without returning raw keys to the Agent. Gate 10 (broker/credential isolation) remains **NOT TESTED**. This document must not present that target as implemented or accepted.
+
 ---
 
 ## 2. Discovery history — 56-step investigation
@@ -61,7 +71,9 @@ The following discovery milestones record the verified architectural findings. T
 
 ### 2.1 Project and runtime discovery
 
-Verified:
+**Historical discovery snapshot — not the current Stage 1 deployment.** The following values describe the earlier project/runtime inspected during the 56-step investigation. They must not be used as current deployment paths, access instructions or evidence that Distrobox is part of the present application runtime.
+
+Verified at that discovery snapshot:
 
 - Project root: `/home/deck/OdysseusProject`
 - Container: `odysseus-box`
@@ -110,9 +122,9 @@ Relevant areas include:
 - `routes/compare/compare_routes.py`
 - `routes/webhook/webhook_routes.py`
 
-The existing provider architecture is extensive.
+The existing provider architecture was extensive in the inspected discovery snapshot.
 
-The integration must extend it, not replace it.
+The integration must extend it, not replace it. However, the listed code paths and behaviors are not a substitute for revalidation against the exact upstream source/image revision selected by the current installation guide. Before implementation, re-check each relevant symbol and call path against the approved source commit; do not assume every discovery observation still matches the current image.
 
 ### 2.3 Existing Groq support
 
@@ -184,7 +196,7 @@ Its encryption key is:
 data/.key
 ```
 
-These are two existing storage systems with different purposes.
+These are two existing storage systems with different purposes in the original discovery snapshot. The absolute project-data path above belongs to that historical project layout; the current deployment's application state is inside the container at §/app/data§, backed by the Podman-managed named volume documented in the installation guide.
 
 The provider integration must not introduce an unnecessary third general-purpose secret store.
 
@@ -223,7 +235,7 @@ It currently:
 
 This is the natural foundation for the new provider credential resolution architecture.
 
-The new implementation should extend this shared boundary rather than scatter provider-key file reads throughout application routes.
+The existing resolver remains the application-side boundary for the credential mechanisms it already owns: encrypted endpoint credentials and OAuth/session-backed credentials. It must **not** be extended to open the host-side managed provider key files. Under the Phase 1.4 target architecture, only the Provider Broker reads those files and performs the approved provider request. The application/Agent communicates through the Policy Gateway and Broker contract; it never receives the raw key.
 
 ### 2.7 Existing application call paths
 
@@ -248,9 +260,9 @@ Some discovery and refresh paths already use the shared endpoint resolver.
 
 Other paths directly access `ep.api_key` or use session headers.
 
-These differences must be addressed carefully.
+These differences must be addressed carefully and revalidated against the exact approved source revision before implementation.
 
-A provider key-file implementation that only supports model discovery would be incomplete.
+A provider integration that only supports model discovery would be incomplete. Any future provider-backed operation must be admitted through the reviewed Gateway/Broker boundary; no call path may bypass it by directly opening host credential files or inheriting a secret.
 
 ### 2.8 Existing model discovery and health behavior
 
@@ -274,7 +286,7 @@ The existing `providers_health()` function:
 - Treats nonempty model results as success.
 - Is part of the general service-health system.
 
-The general service-health system must retain its existing semantics.
+The general service-health system must retain its existing semantics. Provider-specific status is reported from the Broker's approved test result; an application-local model-list or curated fallback cannot substitute for a Broker-authenticated provider test.
 
 A separate provider connection-test mechanism is required.
 
@@ -373,51 +385,57 @@ Expected permissions:
 - No API keys in prompts.
 - No API keys exposed to browser JavaScript.
 
-### 3.2 Container access
+### 3.2 Container access and the credential boundary
 
-Verified:
+The Distrobox/home-mount observations in the historical discovery are **not the current deployment architecture**.
 
-- Distrobox mounts `/home/deck` into the container.
-- The mount is read/write.
-- The project runtime executes as UID 1000.
-- The host home directory is mode `700`.
-- The host `.config` directory is mode `755`.
+Under the current installation design:
 
-A key file owned by `deck` with mode `600` should be readable by the application running as that same UID.
+- Odysseus runs directly in rootless Podman; Distrobox is not in the application runtime path.
+- The application container has no host-home mount, no host credential-directory mount, and no broad host bind mount.
+- The application runs as the fixed non-root container identity under the explicit MAP-F user-namespace mapping. Container UID/GID `1000:1000` is not the SteamOS host account identity.
+- The host-side provider key directory remains outside the application container. The application cannot directly read those files, and no permissions change or mount is approved to make it possible.
+- Stage 1 has no provider credentials configured and no external provider egress.
 
-Important limitation:
+**Future access must be broker-mediated.** The Phase 1.4 target assigns the Provider Broker sole responsibility for reading host-side provider credentials. The Broker validates a fixed provider/operation request and performs the approved upstream request itself. It returns only the permitted, sanitized response—not the key, bearer token or authorization headers—to the Gateway/application/Agent.
 
-This is not a read-only mount or a separate security boundary.
+The Broker is currently disabled and its isolation is not yet accepted. Its placement, runtime identity, host-file access mechanism, IPC/API boundary, egress allowlist, lifecycle, logging and failure behavior remain design and verification items under Phase 1.4 Gate 10 and the subsequent network/security gates. Do not assume that the Broker runs inside the Odysseus container, that it can mount the host key directory, or that a local service/socket is already approved.
 
-The application process running as `deck` can potentially read and modify files accessible to that user.
-
-The design therefore relies on restrictive filesystem permissions and disciplined application behavior, not on a claim of container-level isolation.
+Do not reintroduce Distrobox, mount the host home/provider directory, map the application to host UID 1000, copy provider keys into `/app/data`, or weaken permissions as a shortcut. Any proposed credential-access mechanism must return to the audit/design process before implementation.
 
 ### 3.3 Credential resolution principle
 
-The intended flow:
+The intended future flow follows the Phase 1.4 Gateway/Broker boundary:
 
 ```text
-HOST
-  |
-  | Provider key file
-  v
-SHARED CREDENTIAL RESOLVER
-  |
-  | Resolve key at request time
-  v
-REQUEST-SPECIFIC AUTH HEADERS
-  |
-  v
-ODYSSEUS PROVIDER REQUEST
-  |
-  v
-CLOUD PROVIDER
+ODYSSEUS UI / AGENT REQUEST
+          |
+          v
+POLICY GATEWAY
+  validates user approval, provider and operation
+          |
+          v
+PROVIDER BROKER
+  accepts fixed provider/operation identifiers
+          |
+          v
+HOST-SIDE PROVIDER CREDENTIALS
+  Broker is the sole reader
+          |
+          v
+BROKER PERFORMS AUTHENTICATED PROVIDER REQUEST
+  raw key remains inside the Broker boundary
+          |
+          v
+SANITIZED RESPONSE TO GATEWAY / APPLICATION
+          |
+          v
+ODYSSEUS UI / AGENT
 ```
 
-Credentials should be resolved only when required.
+The application and Agent must never receive the raw host-file key or bearer token. The Broker—not the application resolver—retrieves the secret and performs the provider request. The Agent must not choose arbitrary URLs or gain a general-purpose authenticated HTTP proxy.
 
-The actual secret should not be returned to frontend code or persisted in session JSON.
+This flow is a **proposed target**, not an implemented service. The Broker remains disabled; Gate 10 and the required network/egress acceptance are open.
 
 ### 3.4 Session protection
 
@@ -455,7 +473,7 @@ Do not blindly clear every session header: some existing functionality may depen
 
 ### 3.5 Existing modifications that must be preserved
 
-The investigation identified existing local changes:
+The original discovery recorded these local working-tree changes:
 
 ```text
 M  src/builtin_mcp.py
@@ -463,7 +481,7 @@ M  src/builtin_mcp.py
 ?? requirements-odysseus.txt
 ```
 
-These are not part of the provider integration and must be preserved.
+This is a **historical inventory**, not confirmation that the same working tree or files are present in the current Stage 1 image. Before any future source-tree operation, inspect the actual target checkout and preserve any still-present user changes. The running Stage 1 container is not a bind-mounted view of that old project directory.
 
 Never use destructive Git cleanup or reset operations as part of this work.
 
@@ -489,10 +507,10 @@ Each provider should have a consistent configuration and logging location.
 
 ### 4.2 Project-side provider directories
 
-Target structure:
+Proposed host-side organization for non-secret provider configuration and sanitized Broker logs:
 
 ```text
-/home/deck/OdysseusProject/providers/
+/home/deck/odysseus-box/providers/
 ├── groq/
 │   ├── config.yaml
 │   └── logs/
@@ -530,28 +548,30 @@ Target structure:
         └── errors.log
 ```
 
-These directories are organizational.
+This is a proposed organization beneath the current durable host project root, not an instruction to create these directories now. It does not belong inside the application container and must not be made accessible through a broad host bind mount.
 
-They do not imply seven separate binaries, runtimes, or application instances.
+The separate host credential directory remains `/home/deck/.config/odysseus/providers/`, outside the repository and project tree. The Provider Broker is the only proposed reader of those key files. Non-secret configuration may identify provider metadata and fixed allowed operations; it must not contain secret values, arbitrary Agent-selected destinations or unrestricted proxy settings.
 
-Provider-specific configuration must not contain secrets.
+These directories are organizational. They do not imply seven separate binaries, runtimes, application instances or enabled provider connections. Actual Broker configuration/log destinations and access permissions remain subject to Gate 10 design and acceptance.
+
+
 
 ### 4.3 Shared provider services
 
-The intended shared architecture consists of:
+The intended future shared architecture consists of:
 
-1. Provider registry
-2. Provider configuration
-3. Credential resolver
-4. Request authentication/header builder
-5. Connection-test service
-6. Model discovery integration
-7. Provider status classification
-8. Sanitized logging
-9. Frontend status interface
-10. Provider-specific tests
+1. Provider registry and non-secret provider metadata
+2. Fixed provider/operation configuration and allowlists
+3. Policy Gateway for operation authorization and user approval
+4. Provider Broker as the sole host-credential reader
+5. Broker-side credential resolution, request authentication and provider transport
+6. Connection-test and model-discovery operations performed through the Broker
+7. Provider status classification, separate from general service health
+8. Sanitized Broker/Gateway logging
+9. Frontend status interface that never receives credential material
+10. Provider-specific tests and negative isolation tests
 
-Provider-specific behavior should be isolated behind this common architecture.
+Provider-specific behavior should be isolated behind this common architecture. The application-side endpoint resolver remains responsible for existing application-owned credentials; it is not the reader for host-managed provider keys.
 
 ### 4.4 Manual provider selection
 
@@ -610,7 +630,7 @@ A model list is not proof of authentication.
 
 A curated model fallback must never produce an ONLINE result.
 
-A successful connection test must demonstrate that the provider accepted an authenticated request.
+A successful future connection test must demonstrate that the Broker performed an authenticated request accepted by the selected provider. It must not require sending a raw key to the application or Agent.
 
 Model discovery and authentication are related but separate operations.
 
@@ -633,7 +653,7 @@ The existing cache-only endpoint listing must also remain cache-only.
 
 ### 5.5 Search and grounding availability
 
-A successful API request does not prove that web search or grounding is available.
+A successful API request performed by the Broker does not prove that web search or grounding is available.
 
 These must be represented as separate capabilities.
 
@@ -663,7 +683,7 @@ The interface must not display API keys.
 
 ### 6.2 Required log fields
 
-Provider API logs should include, where available:
+Provider Broker logs should include, where available. Their eventual destination and retention are part of the Broker design; do not assume they are written into `/app/data` or any application-container path:
 
 - Timestamp
 - Provider
@@ -707,56 +727,59 @@ Avoid broad rewrites of existing application frontend files.
 
 ## 7. Proposed implementation sequence
 
-Implementation is deliberately separate from the discovery and documentation phase.
+Implementation is deliberately separate from discovery and documentation. The sequence below is a future plan only; it does not authorize code changes, credential access, runtime resources, mounts, services or network changes.
 
-Each step must be completed and verified before moving to the next.
+The Provider Broker boundary is a prerequisite, not an optional hardening step. The Phase 1.4 audit records Gate 10 (Broker/credential isolation) as **NOT TESTED**. Do not begin provider runtime integration or enable provider egress until the audit's broker, execution and network dependencies have been closed and the relevant scope separately approved.
 
-### Step 1 — Host key foundation
+### Step 1 — Host credential inventory and metadata
 
-Establish the seven-provider directory structure on the Steam Deck host.
-
-Requirements:
-
-- Correct ownership.
-- Restrictive directory permissions.
-- Key-file permissions of `600`.
-- No secret values in the repository.
-- No changes to Odysseus application code.
-
-### Step 2 — Shared credential resolver
-
-Extend the existing endpoint credential-resolution architecture.
+Confirm the approved host-side credential directory and provider file inventory without reading or printing secret contents.
 
 Requirements:
 
-- Resolve managed provider keys from host files.
-- Preserve existing encrypted database credentials.
+- Keep provider keys outside the Git repository and outside the Odysseus application data volume.
+- Preserve the existing host-side credential store; do not copy, rename, rotate, hash, print or mount key contents as part of this documentation phase.
+- Verify only approved metadata such as owner, mode and expected file presence.
+- Keep key files mode §600§ and parent directories appropriately restricted.
+- No key values in source, YAML, logs, prompts, reports or browser responses.
+- Do not expose this directory to the Stage 1 application container.
+
+### Step 2 — Provider Broker and policy boundary
+
+Complete the design and acceptance work required by Phase 1.4 Gate 10 before implementing provider calls.
+
+Requirements:
+
+- Provider Broker is the sole reader of host-side provider key files.
+- Policy Gateway validates user approval and a fixed provider/operation identifier before Broker invocation.
+- Broker performs the authenticated upstream request itself; it does not return keys or bearer tokens to Odysseus or the Agent.
+- No arbitrary URL, general-purpose authenticated proxy, shell, or filesystem operation is exposed to the Agent.
+- Define Broker placement, runtime identity, narrow host-file access, Gateway/Broker IPC, egress allowlist, lifecycle, timeout/cancellation, logging, secret redaction, resource limits and failure behavior.
+- Prove negative cases: the application/Agent cannot read key files, inherit secrets, select arbitrary destinations or bypass the Gateway.
+- Record evidence in the audit. A proposed diagram or code presence does not pass Gate 10.
+
+### Step 3 — Preserve existing application credential mechanisms
+
+Revalidate the existing application credential systems against the exact approved source revision.
+
+Requirements:
+
+- Preserve encrypted §ModelEndpoint.api_key§ behavior.
 - Preserve OAuth/session-backed credential behavior.
-- Preserve explicitly supplied custom endpoint credentials.
-- Never expose secrets to frontend code.
-- Avoid introducing another general-purpose secret store.
+- Preserve explicitly supplied custom endpoint credentials and headers.
+- Keep the existing endpoint resolver scoped to credentials owned by the application.
+- Do not extend the application resolver to read host provider files.
+- Do not introduce a third general-purpose secret store.
+- Do not perform destructive migration or silently delete legacy session headers.
 
-### Step 3 — Session credential protection
+### Step 4 — Gateway/Broker runtime integration
 
-Adapt session handling so managed host-file credentials are resolved at request time.
+Only after the Broker boundary is accepted, integrate approved provider operations.
 
-Requirements:
-
-- Do not persist host-file authentication headers in `DbSession.headers`.
-- Preserve endpoint identity and model selection.
-- Preserve legacy custom endpoint behavior.
-- Establish a controlled legacy-header compatibility strategy.
-- Avoid destructive migration or silent deletion of existing credentials.
-
-### Step 4 — Runtime integration
-
-Integrate the shared resolver across the relevant request paths.
-
-Areas to verify include:
+Areas to classify and verify include:
 
 - Main chat
-- Session creation
-- Session switching
+- Session creation and switching
 - Chat route reconciliation
 - Research
 - Memory
@@ -767,78 +790,77 @@ Areas to verify include:
 - Webhooks
 - Model discovery and refresh
 
-Only paths that actually require provider credentials should be changed.
+Only paths explicitly admitted by the capability policy may invoke the Gateway/Broker. Disabled background, Agent, MCP and execution routes must remain disabled. Local providers and unrelated image-provider paths must remain unaffected.
 
-Local providers and unrelated image-provider paths must remain unaffected.
+### Step 5 — Groq connection testing through the Broker
 
-### Step 5 — Groq connection testing
-
-Implement a dedicated provider connection test.
+Implement a dedicated fixed Groq connection-test operation only after the Broker and network boundaries are accepted.
 
 Requirements:
 
-- Use the host-file credential resolver.
-- Do not submit the actual key through the existing form-based endpoint test.
-- Do not persist the key into `ModelEndpoint.api_key`.
+- The Broker reads the host key and performs the authenticated request.
+- Do not submit the actual key through an application form or pass it into the container.
+- Do not persist the host key into §ModelEndpoint.api_key§.
 - Do not automatically create or assign an endpoint.
-- Distinguish authentication, rate limiting, server errors, and transport failures.
+- Distinguish authentication, rate limiting, server errors and transport failures.
 - Never let curated model fallback prove authentication.
+- Do not enable external provider egress in the current Stage 1 profile.
 
 ### Step 6 — Provider interface
 
-Introduce the provider status and configuration interface.
+Introduce the provider status and configuration interface only after an approved Gateway/Broker API exists.
 
 Requirements:
 
 - Manual provider selection.
 - Manual model selection.
-- Clear status information.
-- Test Connection.
-- Sanitized logs.
-- No key exposure.
-- No automatic fallback or switching.
+- Clear status information and test results.
+- Sanitized logs and useful error explanations.
+- No key or bearer-token exposure.
+- No automatic fallback, switching or paid usage.
+- No UI claim that a provider is online unless the Broker returned an authenticated result.
 
 ### Step 7 — Verification
 
-Verify the implementation through tests and controlled runtime checks.
+Verify through tests and controlled runtime checks after separate scope approval.
 
 Test categories:
 
-- Credential file permissions.
-- Credential resolution.
-- Existing database credential compatibility.
-- OAuth compatibility.
-- Session persistence security.
-- Request header construction.
-- Chat operation.
-- Model discovery.
-- Connection status classification.
-- Frontend behavior.
-- Secret redaction.
-- Existing local endpoint regression tests.
+- Host credential metadata and restrictive permissions without disclosing values.
+- Broker-only credential-file access.
+- Gateway authorization and fixed provider/operation allowlists.
+- Rejection of arbitrary URLs and unapproved operations.
+- Secret non-disclosure to application, Agent, environment, session data, logs and frontend.
+- Existing database credential and OAuth compatibility.
+- Request construction and provider-specific transport behavior inside the Broker.
+- Chat/model discovery/connection status only through admitted routes.
+- Cancellation, timeout, resource and lifecycle behavior.
+- Local endpoint regression tests.
+- Negative tests proving disabled Stage 1 capabilities remain unavailable.
 
-The implementation must not be considered complete merely because a model appears in a model list.
+The implementation must not be considered complete merely because a model appears in a model list or because a Broker process starts.
 
 ---
 
 ## 8. Testing and acceptance criteria
 
-The provider integration is acceptable only when all relevant criteria are met.
+The provider integration is acceptable only when all relevant criteria are met **and** the applicable Phase 1.4 broker, execution, network and final security gates have been accepted. These criteria do not override the Stage 1 exclusions or authorize provider egress.
 
 ### Credential security
 
-- [ ] Host keys remain outside the Git repository.
-- [ ] Key files are owned by `deck`.
-- [ ] Key files use mode `600`.
-- [ ] Secrets do not appear in logs.
-- [ ] Secrets do not appear in browser responses.
-- [ ] Host-file credentials are not persisted in session JSON.
+- [ ] Host keys remain outside the Git repository and outside the application data volume.
+- [ ] Key files remain host-side with restrictive ownership and mode `600`; verification never prints or reads key values.
+- [ ] The Stage 1 application container has no host-home or host-provider-credential mount.
+- [ ] The Provider Broker is the only component permitted to read host provider key files.
+- [ ] The Broker performs approved requests; raw keys and bearer tokens are never returned to the application or Agent.
+- [ ] Gateway authorization, fixed provider/operation allowlists and arbitrary-URL denial are verified.
+- [ ] Secrets do not appear in logs, reports, prompts, environment variables, session JSON or browser responses.
 - [ ] Existing encrypted endpoint credentials still work.
 - [ ] Existing OAuth/session credentials still work.
 
 ### Provider connection
 
-- [ ] Valid authenticated request produces ONLINE.
+- [ ] A valid authenticated request performed by the Broker produces ONLINE; the application and Agent never receive the credential.
 - [ ] HTTP 401 produces AUTH ERROR.
 - [ ] HTTP 403 produces AUTH ERROR.
 - [ ] HTTP 429 produces DEGRADED — RATE LIMITED.
@@ -852,7 +874,7 @@ The provider integration is acceptable only when all relevant criteria are met.
 - [ ] Main chat uses the shared resolver.
 - [ ] Session switching uses the shared resolver.
 - [ ] Research and memory paths remain functional.
-- [ ] Background and agent paths remain functional.
+- [ ] Only separately admitted background/Agent paths are enabled after their own security gates; Stage 1 disabled paths remain unavailable.
 - [ ] Existing local providers remain functional.
 - [ ] Existing custom endpoint credentials remain functional.
 - [ ] Existing endpoint inventory remains cache-only.
@@ -897,14 +919,14 @@ The common architecture should provide shared infrastructure without pretending 
 The following rules apply throughout implementation.
 
 - Do not delete or reset existing project changes.
-- Preserve the existing `src/builtin_mcp.py` modification.
-- Preserve `decktools/`.
-- Preserve `requirements-odysseus.txt`.
+- Preserve any still-present `src/builtin_mcp.py` modification, `decktools/` and `requirements-odysseus.txt` after inspecting the actual target checkout; these were recorded as historical discovery working-tree changes, not verified contents of the current Stage 1 container.
 - Do not replace existing endpoint systems unnecessarily.
 - Do not modify unrelated Pi-hole, SSH, Stable Diffusion, or Local AI projects.
 - Do not enable automatic startup.
 - Do not introduce automatic provider fallback.
-- Do not expose API keys to the browser.
+- Do not expose API keys to the browser, application container or Agent.
+- Do not mount the host home or provider credential directory into Odysseus.
+- Do not bypass the Policy Gateway/Provider Broker or enable provider egress while Gate 10 and the required network gates remain open.
 - Do not perform destructive database migrations without explicit review.
 - Back up affected files before modifications.
 - Verify each change before proceeding.
@@ -915,17 +937,18 @@ The following rules apply throughout implementation.
 
 | Area | Status |
 |---|---|
-| 56-step discovery | COMPLETE |
+| 56-step discovery | COMPLETE — HISTORICAL SNAPSHOT; source/runtime findings require revalidation against the current approved source revision |
 | Existing provider architecture inspection | COMPLETE |
 | Existing credential storage inspection | COMPLETE |
 | Session header security finding | VERIFIED |
 | Provider status requirements | DEFINED |
-| Seven-provider architecture | PROPOSED |
+| Current Stage 1 relationship | PROVIDER INTEGRATION EXCLUDED — no provider keys, Broker, provider API calls or external provider egress |
+| Seven-provider architecture | PROPOSED — FUTURE, subject to Gate 10 and separate approval |
 | Architecture documentation | THIS DOCUMENT |
-| Host key foundation | NOT STARTED |
-| Shared credential resolver | NOT STARTED |
+| Host-side provider credential store | Existing host-side location recorded in Phase 1.4; values are not to be read or disclosed |
+| Provider Broker / credential isolation | PROPOSED — DISABLED; Phase 1.4 Gate 10 NOT TESTED |
 | Session protection changes | NOT STARTED |
-| Runtime integration | NOT STARTED |
+| Gateway/Broker runtime integration | NOT STARTED — provider calls and external egress excluded from Stage 1 |
 | Groq connection test | NOT STARTED |
 | Provider interface | NOT STARTED |
 | Remaining provider onboarding | NOT STARTED |
@@ -954,7 +977,7 @@ Managed provider keys live outside the project repository under:
 
 **ADR-003 — Request-time credential resolution**
 
-Resolve host-file credentials at the request boundary. Do not store them in unencrypted session headers.
+Host-file credentials are retrieved only by the Provider Broker. The Broker performs the approved provider request; raw keys are never returned to the application or Agent and are never stored in unencrypted session headers. This target remains subject to Phase 1.4 Gate 10 acceptance.
 
 **ADR-004 — Preserve existing credential mechanisms**
 
@@ -984,19 +1007,31 @@ API connectivity does not establish web-search or grounding availability.
 
 One small, verified implementation step at a time.
 
+**ADR-011 — Broker-mediated host credentials**
+
+The Provider Broker is the sole reader of host-side provider credential files and performs approved provider requests. The Agent and Odysseus application must never receive raw provider keys. This is aligned with the Phase 1.4 proposed target architecture; Gate 10 remains NOT TESTED and the Broker is disabled initially.
+
+**ADR-012 — No direct host credential mount**
+
+Do not mount the host home or provider credential directory into the Odysseus application container. Any future Broker access mechanism must be separately designed and tested; it must not weaken the Stage 1 host/application boundary.
+
 ---
 
 ## 13. Final note
 
-This document is the architectural reference for the Odysseus multi-provider integration.
+This document is the future architectural reference for the Odysseus multi-provider integration; it is subordinate to the current Installation & Deployment Guide and Phase 1.4 audit for deployment constraints and security-gate status.
 
-It records what was discovered, why the existing architecture matters, what security risks were identified, and what the implementation must preserve.
+It records what was discovered, why the existing application architecture matters, what security risks were identified, and what a future implementation must preserve. Historical Distrobox/runtime assumptions are not current deployment instructions. Provider access remains deferred until the Gateway/Broker and network boundaries are accepted.
 
 Future implementation changes should be compared against this document.
 
 If the architecture changes, update this document deliberately and record the reason.
 
 **The guiding principle: understand first, design once, implement carefully, verify everything.**
+
+---
+
+**Documentation alignment update — 2026-12-16:** reconciled the provider architecture with direct rootless Podman, the Stage 1 host/container boundary and the Phase 1.4 Gateway/Provider Broker target. Historical Distrobox observations are labeled as historical; host credentials are no longer described as directly readable by the application; Broker-mediated requests, Stage 1 exclusions and Gate 10's NOT TESTED status are explicit. Documentation-only change; no code, key, mount, service, network or host state changed.
 
 ---
 
