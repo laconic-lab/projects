@@ -2,7 +2,7 @@
 
 > **Canonical living audit · Second rebuild · ChatGPT continuity handoff**
 >
-> **Version:** 3.52  
+> **Version:** 3.53  
 > **Record date:** 2026-12-16  
 > **Status:** ACTIVE — IMPLEMENTATION AUTHORIZED WITH GATED EXECUTION; user authorization recorded in §18.6 (2026-12-16)  
 > **Canonical path:** `odysseus/docs/second.installation/2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md`
@@ -2821,7 +2821,7 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Project:** Odysseus second rebuild — Audit 2 / Phase 1.4 deployment feasibility.
 
-**Canonical version:** 3.52. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
+**Canonical version:** 3.53. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
 
 **Audit status:** ACTIVE — staged implementation authorized by the user's explicit decision on 2026-12-16. Gate statuses remain evidence-based and unchanged unless new tests justify a transition.
 
@@ -6168,7 +6168,7 @@ It is designed for the recorded SteamOS 3.9.8 / kernel 7.2.15 / rootless Podman 
 
 If preflight passes, the script pulls the exact digest from §18.19, verifies AMD64 architecture and embedded source commit, creates the proposed project root and non-secret configuration, then creates only the named volume, internal network and Stage 1 container. It uses the explicit MAP-F UID/GID maps, non-root process identity, read-only root, all capabilities dropped, no-new-privileges, persistent data volume with noexec/nosuid/nodev, bounded tmpfs for the upstream writable roots, and read-only /dev/shm and /var/tmp. It binds only 127.0.0.1:7011 to container port 7000 and does not configure a restart policy.
 
-The script tests the app health endpoint, effective UID/GID maps, process identity, zero CapEff, NoNewPrivs, read-only root, mount flags, cgroup memory/CPU/PID limits, blocked public TCP egress, exact loopback listener and data-volume persistence across manual stop/start. It writes a timestamped report to the Deck Desktop. The one-time administrator password is not printed; the script prints only the command for the user to retrieve it locally.
+The script tests the app health endpoint, effective UID/GID maps, process identity, zero CapEff, NoNewPrivs, read-only root, mount flags, cgroup memory/CPU/PID limits, blocked public TCP egress, exact loopback listener and data-volume persistence across manual stop/start, and the generated one-time administrator password file's mode 0600 and UID/GID 1000:1000 without displaying its value. It writes a timestamped report to the Deck Desktop. The one-time administrator password is not printed; the script prints only the command for the user to retrieve it locally.
 
 A failed acceptance test stops only the exact Stage 1 container and preserves the data volume, network, project root and report. It performs no broad cleanup. The script does not use sudo, Distrobox, host bind mounts, host sockets, devices, package installation, SteamOS system-file changes, ChromaDB, SearXNG, provider credentials, external egress or autostart.
 
@@ -6179,6 +6179,7 @@ Entries are ordered by version, newest first. Each row records one canonical-doc
 
 | Version | Date | Change |
 |---|---|---|
+| 3.53 | 2026-12-16 | Tightened the Stage 1 installer to verify the generated one-time administrator password file's mode/ownership without exposing its value. Clarified that /dev/shm remains read-only in Stage 1; bounded writable shared memory is deferred until a browser/ML workload is separately admitted. No host execution yet. |
 | 3.52 | 2026-12-16 | Committed the Stage 1 restricted installer script. Added strict SteamOS/kernel/Podman/MAP-F preflight, immutable digest/source verification, explicit five-segment UID/GID mapping, read-only root, noexec/nosuid/nodev persistent data, bounded tmpfs, read-only /dev/shm and /var/tmp, internal no-egress networking, loopback-only publication, cgroup/health/mount/egress/persistence tests, and failure preservation. No host execution yet; Gate 6 OPEN and Gate 7 blocked. |
 | 3.51 | 2026-12-16 | Refreshed PF-06 to active upstream commit 0c0309a147b96bdae32bd158464147be22be5c75 (1.0.4-dev.s1), recorded the successful CI/native-test/CodeQL/publish runs and immutable multi-arch image digest sha256:4837cfad..., and defined a restricted Stage 1 core-app candidate. Captured direct non-root startup, exact writable-root contract, fail-closed Bubblewrap limitation, MCP/app_api restrictions, internal no-egress network and initial resource ceilings. No image pull, build, host resource creation or runtime test; Gate 6 OPEN and Gate 7 blocked. |
 | 3.50 | 2026-12-16 | Superseded the historical conditional installation-authorization rule with the user's explicit authorization for staged Odysseus implementation. Defined scope boundaries, preserved unresolved gate statuses, and changed the next action to source-baseline reconciliation and a restricted core-app deployment contract. No technical gate was marked PASS by authorization alone. |
