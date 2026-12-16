@@ -445,7 +445,7 @@ The latest audit blockers and constraints carried into this guide are:
 | Additional writable paths | Bounded tmpfs at /app/logs, /app/.ssh, /app/.local, /app/.cache, /app/.npm, /app/bin, /app/.config, /app/llama.cpp and /app/services/cache/search |
 | Temporary storage | /tmp 256 MiB rw,nosuid,nodev,noexec; /dev/shm remains read-only; /var/tmp remains non-writable. Stage 1 excludes browser/ML shared-memory workloads. The /tmp ceiling is provisional until measured. |
 | Network | Dedicated internal no-egress Podman network; only 127.0.0.1:7011 on the host maps to container port 7000 |
-| Resource ceilings | Candidate 2 GiB memory, 2 CPUs and 128 PIDs; enforcement must be inspected and tested |
+| Resource ceilings | Candidate 2 GiB memory, 2 CPUs and 128 PIDs; container swap disabled. Enforcement must be inspected and tested. |
 | Authentication | AUTH_ENABLED=true; LOCALHOST_BYPASS=false; generated one-time admin password stored only in the data volume |
 | Background work | Built-in MCP disabled; in-process tasks and email pollers disabled; model warmups and tool-index prewarm disabled |
 | Excluded services | ChromaDB, SearXNG, ntfy and all other optional service containers |
@@ -468,7 +468,7 @@ If preflight passes, it:
 - creates /home/deck/odysseus-box and a non-secret mode-0600 environment file;
 - creates only the odysseus-data named volume and odysseus-internal network;
 - creates the container using explicit MAP-F UID/GID mappings, process UID/GID 1000:1000, read-only root, all capabilities dropped, no-new-privileges, no host binds, noexec/nosuid/nodev on persistent data, bounded tmpfs overlays, internal no-egress networking and loopback-only publication;
-- starts the app and verifies health, identity, capabilities, mount flags, cgroup limits, egress denial, loopback listener and data persistence across a manual restart.
+- starts the app and verifies health, identity, capabilities, mount flags, cgroup memory/CPU/PID limits and disabled swap, egress denial, loopback listener and data persistence across a manual restart.
 
 The script writes a timestamped report to Desktop, verifies that the generated one-time administrator password file has mode 0600 and owner 1000:1000, and does not print the password value. It prints a local command for retrieving the one-time password from the protected volume; retrieve it before first login and store it in the user's password manager. Never paste the password into this chat or a report.
 
