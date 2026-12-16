@@ -9,6 +9,7 @@ readonly EXPECTED_KERNEL="7.2.15-valve1-nofrl-1-neptune-72-g904927b2f2ed"
 readonly EXPECTED_PODMAN="6.0.2"
 readonly EXPECTED_PARENT_MAP="0:1000:1;1:100000:65536"
 readonly EXPECTED_SOURCE_COMMIT="0c0309a147b96bdae32bd158464147be22be5c75"
+readonly EXPECTED_EFFECTIVE_MAP="0:1:999;999:1001:1;1000:1000:1;1001:1002:64535"
 readonly IMAGE_REF="ghcr.io/odysseus-dev/odysseus@sha256:4837cfad77b313133951a184f7cec2cf19ed4221a9ccd391f2b7f32adc66e1b6"
 readonly CONTAINER="odysseus-box"
 readonly VOLUME="odysseus-data"
@@ -232,6 +233,12 @@ TMPFS={{json .HostConfig.Tmpfs}}' "$CONTAINER"
   echo "Application health endpoint: HTTP 200 on 127.0.0.1:7011"
 
   printf '\n===== 8. VERIFY IDENTITY, CONTAINMENT AND RESOURCE LIMITS =====\n'
+  local effective_uid_map effective_gid_map
+  effective_uid_map="$(podman exec "$CONTAINER" cat /proc/self/uid_map | awk 'NF==3 {printf "%s:%s:%s;",$1,$2,$3}' | sed 's/;$//')"
+  effective_gid_map="$(podman exec "$CONTAINER" cat /proc/self/gid_map | awk 'NF==3 {printf "%s:%s:%s;",$1,$2,$3}' | sed 's/;$//')"
+  [[ "$effective_uid_map" == "$EXPECTED_EFFECTIVE_MAP" && "$effective_gid_map" == "$EXPECTED_EFFECTIVE_MAP" ]] || {
+    echo "STOP: effective container UID/GID map differs from the accepted MAP-F result."; return 1;
+  }
   [[ "$(podman exec "$CONTAINER" id -u)" == "1000" ]] || { echo "STOP: process UID is not 1000."; return 1; }
   [[ "$(podman exec "$CONTAINER" id -g)" == "1000" ]] || { echo "STOP: process GID is not 1000."; return 1; }
   [[ "$(podman exec "$CONTAINER" stat -c '%u:%g' /app/data)" == "1000:1000" ]] || {
@@ -274,6 +281,7 @@ TMPFS={{json .HostConfig.Tmpfs}}' "$CONTAINER"
   [[ "$cpu_max" == "200000 100000" ]] || { echo "STOP: CPU limit not enforced (cpu.max=$cpu_max)."; return 1; }
   [[ "$pids_max" == "128" ]] || { echo "STOP: PID limit not enforced (pids.max=$pids_max)."; return 1; }
 
+  printf 'Effective UID/GID map: %s\n' "$effective_uid_map"
   printf 'UID/GID: 1000:1000\n'
   printf 'CapEff / NoNewPrivs: %s\n' "$status"
   printf 'Root mount options: %s\n' "$root_opts"
