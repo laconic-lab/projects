@@ -44,6 +44,18 @@ on_error() {
   printf 'Preserved report: %s\n' "$REPORT"
   exit "$rc"
 }
+on_signal() {
+  local sig="$1"
+  printf "\\nSTAGE 1 INTERRUPTED (%s).\\n" "$sig"
+  if [[ "$CONTAINER_STARTED" == "1" && "$KEEP_RUNNING" != "1" ]]; then
+    podman stop --time 45 "$CONTAINER" || true
+  fi
+  printf "Preserved report: %s\\n" "$REPORT"
+  exit 130
+}
+trap 'on_signal INT' INT
+trap 'on_signal TERM' TERM
+trap 'on_signal HUP' HUP
 trap on_error ERR
 
 main() {
