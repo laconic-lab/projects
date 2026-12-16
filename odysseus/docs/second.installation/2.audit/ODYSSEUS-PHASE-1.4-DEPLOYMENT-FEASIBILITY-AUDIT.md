@@ -100,7 +100,7 @@ The repository-level [Engineering & Security Baseline](../../../../deck/docs/ENG
 
 **Project-specific deployment-path convention:** future Odysseus deployment assets and durable project state must be organized under /home/deck/odysseus-box/, rather than relying on mutable SteamOS system paths or an opaque container layer. If Distrobox is selected for a future project environment, its project deployment must follow the same /home/deck-rooted convention and use a dedicated project HOME beneath that root. This is a project layout rule, not permission to expose the complete host /home/deck tree to the application. Exact Distrobox --home behavior, mounts, identity and security implications must be verified before use.
 
-**Audit boundary:** this reconciliation checks the audit's documented approach against the shared baseline. It is not a fresh host inspection, does not close any technical gate, does not validate runtime security, and does not authorize installation. The current installation status remains **NOT AUTHORIZED**.
+**Audit boundary:** this reconciliation checks the audit's documented approach against the shared baseline. It is not a fresh host inspection, does not close any technical gate or validate runtime security, and is not itself an authorization. The user separately authorized the restricted Stage 1 implementation on 2026-12-16; Gate 6 and Gate 7 status remains independent and unresolved.
 
 ---
 
@@ -116,7 +116,7 @@ The objective is not merely to make the application run. The objective is to est
 
 ### 1.2 Current verdict
 
-**Audit remains active. Installation is not authorized.**
+**Audit remains active. Restricted Stage 1 installation is AUTHORIZED by the user's 2026-12-16 decision; technical gates remain open and constrain the admitted feature set.**
 
 The existing rootless Podman foundation has useful controls, but testing has identified important limitations and distinctions:
 
@@ -1562,7 +1562,7 @@ It also identifies required deployment-source adaptations before that contract c
 - **Bootstrap:** operator-controlled one-shot setup before network exposure; authenticate the administrator and verify auth before opening any intended interface; no raceable unauthenticated setup endpoint.
 - **Agent authority:** remove shell/Python/Cookbook/custom-MCP and background execution from both exposed API routes and tool dispatch; do not represent application-level checks as an OS sandbox.
 - **Build provenance:** before any build proposal, pin the base-image digest, control OS package versions/sources, hash-lock Python dependencies, eliminate mutable npm/npx execution, pin all service images and record final image digest/provenance.
-- **Evidence boundary:** every item above is a source/design recommendation. None has been implemented or runtime-tested. The build, image pull, dependency download, container, volume and host changes remain unauthorized.
+- **Evidence boundary at the time of this earlier source/design review:** none of those proposals had been implemented or runtime-tested, and build/image/resource changes were not then authorized. The user's 2026-12-16 decision now authorizes only the controlled Stage 1 script in §18.20; later feature/service changes remain separately gated.
 
 #### Targeted source follow-up — database path normalization and bootstrap primitive
 
