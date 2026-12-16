@@ -183,7 +183,7 @@ run_in_box() {
 }
 
 show_status() {
-    local state name status odysseus_status_rc
+    local state name status
     local ollama_pattern='/usr/local/bin/ollama serve'
     local webui_pattern='/home/deck/LocalAIProject/open-webui-venv/bin/python /home/deck/LocalAIProject/open-webui-venv/bin/open-webui serve --host 192.168.1.161 --port 3000'
     local shyrka_pattern='/home/deck/LocalAIProject/AIAgent/.venv/bin/python /home/deck/LocalAIProject/AIAgent/dashboard/server.py'
@@ -277,7 +277,7 @@ show_status() {
         printf '%s%s%s\n' "$YELLOW" "$state" "$RESET"
     fi
     printf 'Odysseus UI (Deck only): http://127.0.0.1:7011/\n'
-    printf 'Odysseus UI (Mint SSH tunnel): http://127.0.0.1:17011/\n'
+    printf 'Mint client access: start the SSH tunnel on Mint (local port 17011).\n'
 
     line
     printf '%bDISTROBOX INVENTORY%b\n' "$BOLD" "$RESET"
