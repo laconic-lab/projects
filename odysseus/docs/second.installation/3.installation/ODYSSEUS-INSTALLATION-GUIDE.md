@@ -1,7 +1,7 @@
 # Odysseus — Installation & Deployment Guide
 
 > **Document type:** Controlled installation and deployment record  
-> **Status:** IMPLEMENTATION AUTHORIZED — STAGED / NOT YET DEPLOYED  
+> **Status:** STAGED IMPLEMENTATION AUTHORIZED — PARTIAL PREPARATION / APPLICATION NOT DEPLOYED  
 > **Applies to:** Odysseus second rebuild  
 > **Canonical path:** odysseus/docs/second.installation/3.installation/ODYSSEUS-INSTALLATION-GUIDE.md  
 > **Last reviewed:** 2026-12-16
@@ -26,7 +26,8 @@ Read these documents before planning or performing deployment work:
 2. [Odysseus project README](../../../README.md) — project purpose and generation history.
 3. [Second rebuild README](../README.md) — phase map and continuation instructions.
 4. [Phase 1.4 Deployment Feasibility & Security Audit](../2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md) — authoritative evidence, blockers and authorization status.
-5. This guide — controlled implementation stages and the installation record.
+5. This guide — controlled implementation stages and current deployment procedures.
+6. [Installation Journey](./ODYSSEUS-INSTALLATION-JOURNEY.md) — chronological implementation history; it does not override the guide or audit.
 
 If this guide conflicts with current audit evidence or the shared baseline, stop and reconcile the documents before proceeding. The audit does not become an installation manual; the installation guide does not become an audit ledger.
 
@@ -38,12 +39,12 @@ If this guide conflicts with current audit evidence or the shared baseline, stop
 | Container manager under audit | Rootless Podman |
 | Candidate upstream | odysseus-dev/odysseus |
 | Source pin | 1c1509094963f9eb9445928d57f2856296057cf4 (historical audit pin; not re-approved for Stage 1) |
-| PF-06 upstream review | Active dev HEAD 0c0309a147b96bdae32bd158464147be22be5c75 (2026-12-15), version 1.0.4-dev.s1; published immutable multi-arch digest sha256:4837cfad77b313133951a184f7cec2cf19ed4221a9ccd391f2b7f32adc66e1b6; CI/native tests/CodeQL/publish successful; runtime pull and acceptance pending |
+| PF-06 upstream review | Active dev HEAD 0c0309a147b96bdae32bd158464147be22be5c75 (2026-12-15), version 1.0.4-dev.s1; immutable multi-arch digest sha256:4837cfad77b313133951a184f7cec2cf19ed4221a9ccd391f2b7f32adc66e1b6; image pulled and architecture/source identity verified on 2026-12-16; runtime acceptance pending |
 | Deployment name | odysseus-box (lowercase) |
-| Durable project root | /home/deck/odysseus-box/ — approved deployment location; creation pending first staged install action |
+| Durable project root | /home/deck/odysseus-box/ — created during the partial Stage 1 attempt; preserve existing state |
 | Installation status | AUTHORIZED — staged implementation |
 | Application container | Not created |
-| Production network | Not created |
+| Production network | Internal network odysseus-internal created for Stage 1; application container not created or started |
 | Build | Not required on Steam Deck for Stage 1; published immutable image digest is the candidate; local/derived build deferred |
 | Agent execution | Native shell/Python fails closed without Bubblewrap; built-in MCP disabled; no custom MCP, provider credentials or egress in Stage 1 |
 | Lifecycle | Manual start/stop by default; no boot autostart or automatic restart without separate approval |
@@ -96,7 +97,7 @@ flowchart TB
 1. **Host:** SteamOS remains the host. Podman is invoked directly in rootless mode as the `deck` user. No Distrobox is required to launch or contain the application.
 2. **Build/pull:** Stage 1 uses the selected source commit and immutable multi-architecture image digest in §3.3; pulling that exact digest is authorized only through the controlled script in §6.9. The base-image digest and complete dependency lock remain insufficient for a reproducible custom build. No custom image build, mutable-tag pull or alternate image pull is authorized.
 3. **Runtime:** upstream supports a direct non-root startup path, but its writable-path and execution-containment requirements are unresolved. The stock Dockerfile does not install Bubblewrap, while the reviewed native Agent shell/Python containment path requires it and fails closed without it.
-4. **Host project directory:** `/home/deck/odysseus-box/` is intended for durable deployment definitions, reviewed scripts, source/build records, backups and recovery material. It must not be mounted wholesale into the application container. The proposed path was absent at the last pre-flight inspection and has not been created.
+4. **Host project directory:** `/home/deck/odysseus-box/` is intended for durable deployment definitions, reviewed scripts, source/build records, backups and recovery material. It must not be mounted wholesale into the application container. It was absent during the 2026-12-12 pre-flight and was created during the partial Stage 1 attempt on 2026-12-16; see the [Installation Journey](./ODYSSEUS-INSTALLATION-JOURNEY.md).
 5. **Access:** upstream Compose defaults to host `127.0.0.1:7011` mapped to container port `7000`. This is a reference candidate only; the final endpoint, healthcheck and network topology remain unaccepted. No LAN/public exposure is approved.
 
 #### Diagram 2 — Application, persistence and service boundaries
@@ -188,7 +189,7 @@ This section is an architecture explanation, **not an installation recipe or aut
 - The current `requirements.txt` is not a complete hash-locked dependency set. The Dockerfile installs it with ordinary `pip install -r requirements.txt`. `requirements-bootstrap.txt` hash-pins the bootstrap pip and certifi wheels only; it does not lock the complete application dependency graph.
 - The Docker CLI is version-pinned and its downloaded archive is checksum-verified. This does not make the rest of the image build reproducible.
 - The [container publish workflow](https://github.com/odysseus-dev/odysseus/blob/57c3bcea9fab5a45b3b5a3f6b122cc7fa8471f16/.github/workflows/docker-publish.yml) builds `linux/amd64` and `linux/arm64` on separate runners and publishes a multi-architecture GHCR manifest. The `ci / docker publish` run for the reviewed head reported success. The exact resulting registry manifest digest has not been captured or accepted.
-- The Steam Deck's x86_64 architecture corresponds to the workflow's `linux/amd64` target. At the time of PF-06 review, no build, image pull or target-host compatibility test had been performed. The Stage 1 pull is now authorized only for the immutable digest in §3.3; it has not yet been executed. The intended no-toolchain-on-SteamOS route remains the verified GHCR image.
+- The Steam Deck's x86_64 architecture corresponds to the workflow's `linux/amd64` target. At the time of PF-06 review, no build, image pull or target-host compatibility test had been performed. The Stage 1 pull was subsequently completed on 2026-12-16 for the immutable digest in §3.3; architecture and embedded source identity were verified. The intended no-toolchain-on-SteamOS route remains the verified GHCR image.
 
 **Application runtime and filesystem contract**
 
@@ -207,7 +208,7 @@ This section is an architecture explanation, **not an installation recipe or aut
 
 **PF-06 disposition**
 
-Source and build inputs have been inspected, but PF-06 is **not accepted as PASS**. The current dev commit and immutable multi-arch image digest are recorded in §3.3; base-image and full dependency immutability remain unresolved, and exact Deck pull/runtime provenance is pending. The stock image's writable-path contract requires bounded writable overlays, and native Agent shell/Python execution fails closed without Bubblewrap. No image was pulled to the Steam Deck and no host resource was changed during this source review; that statement records the 2026-12-12 review state. The Stage 1 image pull is now authorized but has not yet occurred.
+Source and build inputs have been inspected, but PF-06 is **not accepted as PASS**. The current dev commit and immutable multi-arch image digest are recorded in §3.3; base-image and full dependency immutability remain unresolved. The stock image's writable-path contract requires bounded writable overlays, and native Agent shell/Python execution fails closed without Bubblewrap. No image was pulled and no host resource was changed during the 2026-12-12 source review. The exact Stage 1 image pull and partial resource preparation subsequently occurred on 2026-12-16; see §6.9 and the [Installation Journey](./ODYSSEUS-INSTALLATION-JOURNEY.md).
 
 ### 3.3 Current Stage 1 source and image candidate — 2026-12-16
 
@@ -574,7 +575,7 @@ The user supplied a read-only terminal capture for PF-03 through PF-05:
 
 **PF-04 — existing resources:** the exact-name inventory found the stopped historical container `odysseus-mount02-probe-20261109` (Exited 137, reported as four weeks old), referencing local image ID `b7d482700d83c15b2bcc100042762f32064728a74ff84abe9183d892690779a5`. Read-only inspection confirmed that this is the cached `docker.io/library/python:3-alpine` image (`linux/amd64`), with repo digests `docker.io/library/python@sha256:c480059ce7dd8fc98f30e2a56cc3b54e559c3b3b66cc498a92f641237a47f288` and `docker.io/library/python@sha256:d44b1254cb92329418d164b22b20d86bbd3869d48e80e09e476531a409a728bb`. The probe has one read/write named-volume mount, `odysseus-mount02-data-20261109` at `/app/data`; volume metadata reports local driver and local scope. No matching Odysseus image repository/tag names or network names were returned. This is the retained audit-created MOUNT-02 probe, not an Odysseus application container. The supplied inventory and retrieved audit record do not evidence a separate production Odysseus application container. Preserve the probe, image and volume; do not start, remove, prune or alter them.
 
-**PF-05 — project root:** the proposed `/home/deck/odysseus-box` path does not exist. No directory was created. This is an observed absence at the proposed path, not permission to create it; confirm the intended durable path before any later installation planning relies on it.
+**PF-05 — project root:** the proposed `/home/deck/odysseus-box` path was absent during the 2026-12-12 pre-flight; no directory was created during that inspection. It was subsequently created as part of the partial Stage 1 attempt on 2026-12-16. See the [Installation Journey](./ODYSSEUS-INSTALLATION-JOURNEY.md) for the later state transition.
 
 These results complete PF-03 evidence capture, establish the PF-05 path observation, and complete the scoped PF-04 resource-relationship identification. PF-04 does not imply that an Odysseus application image or production container exists. At the time of those observations, no installation authorization had been granted. The user's 2026-12-16 authorization now permits only the restricted Stage 1 actions in §§6.8–7; the historical inventory itself did not authorize them.
 ### 8.3 Read-only host inspection plan
@@ -620,7 +621,7 @@ The user's installation authorization is active. The following sequence is the i
 9. Backup/restore test to a separate location.
 10. Handover of exact versions/digests, commands, paths, endpoints, lifecycle and recovery procedures.
 
-**Execution rule:** use only the Stage 1 digest, exact explicit UID/GID mappings, one approved persistent volume, bounded tmpfs overlays, an internal no-egress network and loopback-only publication. Commands must abort on unexpected existing resources or host/runtime drift. No host-side installation has yet been executed.
+**Execution rule:** use only the Stage 1 digest, exact explicit UID/GID mappings, one approved persistent volume, bounded tmpfs overlays, an internal no-egress network and loopback-only publication. Commands must abort on unexpected existing resources or host/runtime drift. Partial Stage 1 host preparation has occurred; the first container-creation attempt failed, no application container was created or started, and no runtime acceptance has occurred. See §6.9 and the [Installation Journey](./ODYSSEUS-INSTALLATION-JOURNEY.md).
 
 ## 9. SteamOS update and binary repair procedure — future requirement
 
@@ -655,34 +656,19 @@ Separate these asset classes:
 
 A container is not a backup. A build recipe is not a backup of user data. A successful archive command is not proof of a usable restore.
 
-## 11. Installation record — active staged implementation
+## 11. Current installation state
 
-When installation is eventually authorized and performed, record:
+Staged implementation was explicitly authorized on 2026-12-16. The first Stage 1 attempt partially prepared host resources but failed during container creation. The exact image, project root, protected environment file, named volume and internal network are recorded in §3 and §6.9.
 
-| Field | Record |
-|---|---|
-| Approval date and scope | PENDING |
-| SteamOS version/kernel | PENDING |
-| Podman / Netavark / OCI runtime | PENDING |
-| Source repository and exact commit | PENDING |
-| Build inputs and image digest | PENDING |
-| Container name and ID | PENDING |
-| UID/GID mapping | PENDING |
-| Host path and container mount allowlist | PENDING |
-| Network and published ports | PENDING |
-| Capabilities / security options | PENDING |
-| Persistent data location | PENDING |
-| Backup verification | PENDING |
-| Acceptance-test results | PENDING |
-| Rollback location and procedure | PENDING |
+**Current result:** no Odysseus application container has been created or started; no application startup, runtime acceptance, backup/restore test or production handover has occurred. The revised Stage 1 script has not yet passed `bash -n` or been executed.
 
-Do not fill these fields from assumptions or historical observations. Use the actual approved installation evidence.
+The [Installation Journey](./ODYSSEUS-INSTALLATION-JOURNEY.md) is the chronological record of milestones and outcomes. Add future installation events there. Record security-test commands, outputs and gate conclusions in the canonical Phase 1.4 audit. Keep this guide focused on the current design, permitted procedure and operational requirements.
 
 ## 12. Change history
 
 | Date | Change |
 |---|---|
-| 2026-12-16 | Added the Stage 1 installer script with strict host preflight, immutable digest/source verification, explicit MAP-F identity, restricted rootless runtime, read-only data and bounded writable overlays, internal no-egress network, loopback-only publication, cgroup/mount/health/persistence checks and safe failure preservation. Script is committed but has not been run on the Deck. |
+| 2026-12-16 | Added the Stage 1 installer and attempted the first deployment on the Deck. The first script failed at container creation because of the Podman tmpfs option; no application container was created. A corrected script was committed and remains pending syntax validation and execution. See §6.9 and the Installation Journey. |
 | 2026-12-16 | Refreshed PF-06 to upstream commit 0c0309a and immutable multi-arch image digest; defined Stage 1 restricted core-app bootstrap with explicit UID/GID map, bounded tmpfs, internal no-egress network and loopback-only access. Installation is authorized; runtime acceptance remains pending. |
 | 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized at the time of document creation. |
 | 2026-12-12 | Reconciled the guide with Phase 1.4 audit v3.49. Corrected stale MOUNT-02 statements, recorded the current Gate 6/7 blockers and Chroma image prohibition, and added a proposed feature/admission matrix plus cross-path resource-lifecycle contract. The matrix is explicitly unapproved; no numeric limits, deployment actions or installation authorization were introduced.
