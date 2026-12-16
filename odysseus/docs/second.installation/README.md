@@ -59,7 +59,7 @@ The design follows least privilege, deny-by-default, separation of services and 
 
 ### 1.4 Work phases and authorization boundary
 
-The work is organized into two independent audits followed by a separate, future installation phase:
+The work is organized into two independent audits followed by an authorized staged installation workstream:
 
 - **Audit 1 — Phase 1.3:** source-level security audit of the local Odysseus Agent, its authority, execution routes and trust boundaries. Closed as a source audit only.
 - **Audit 2 — Phase 1.4:** deployment feasibility and runtime security validation. Active; technical gates remain open.
@@ -97,7 +97,7 @@ second.installation/
     └── ODYSSEUS-INSTALLATION-GUIDE.md
 ```
 
-The numbered audit directories are deliberately separate from the future installation directory. Audit archives preserve historical evidence; the installation guide collects future deployment requirements and procedures. The shared governing standard is the [Deck Engineering & Security Baseline](../../../deck/docs/ENGINEERING-AND-SECURITY-BASELINE.md).
+The numbered audit directories are deliberately separate from the installation directory. Audit archives preserve historical evidence; the installation guide records the active staged deployment procedure and results. The shared governing standard is the [Deck Engineering & Security Baseline](../../../deck/docs/ENGINEERING-AND-SECURITY-BASELINE.md).
 
 ---
 
@@ -123,7 +123,7 @@ It did not prove runtime isolation or authorize a deployment. Its findings must 
 
 [Odysseus — Product Vision & Capability Blueprint](./ODYSSEUS-PRODUCT-VISION-AND-CAPABILITY-BLUEPRINT.md)
 
-This is the product-facing companion for the second rebuild. It describes what Odysseus is intended to become: a personal AI environment bringing Agent intelligence, knowledge and memory, media understanding, connected workflows and continuity into one coherent experience. It captures the product ambition, capability landscape, design philosophy, maturity labels and outcome-oriented roadmap. It is intentionally not a corporate governance charter or an installation guide. The Phase 1.4 audit remains the authoritative source for technical evidence, blockers and deployment status; installation remains subject to its gates and separate approval.
+This is the product-facing companion for the second rebuild. It describes what Odysseus is intended to become: a personal AI environment bringing Agent intelligence, knowledge and memory, media understanding, connected workflows and continuity into one coherent experience. It captures the product ambition, capability landscape, design philosophy, maturity labels and outcome-oriented roadmap. It is intentionally not a corporate governance charter or an installation guide. The Phase 1.4 audit remains the authoritative source for technical evidence, blockers and gate status. The user's explicit 2026-12-16 decision authorizes staged installation; unresolved gates continue to constrain enabled features.
 
 ---
 
@@ -139,7 +139,7 @@ This is the **single source of truth** for Audit 2's current status, evidence, c
 
 The audit determines whether the target architecture can be enforced on SteamOS before any installation decision. It includes rootless Podman identity/mount/network/cgroup validation and an explicit comparison of Podman, Distrobox, LXC, LXD, Incus, Docker/Compose and virtual-machine approaches.
 
-### Current Phase 1.4 / Gate 6 status — canonical audit v3.50 (2026-12-16)
+### Current Phase 1.4 / Gate 6 status — canonical audit v3.51 (2026-12-16)
 
 **Installation is AUTHORIZED — STAGED IMPLEMENTATION.** Functional runtime-test count remains **3/5** since the unchanged v3.20 archive checkpoint. The latest work is a read-only cross-path source inventory recorded in canonical audit §18.17; it does not increment the runtime-test counter and does not trigger an archive snapshot.
 
@@ -151,7 +151,7 @@ The tmpfs design policy remains: writable bounded `/tmp`, non-writable `/var/tmp
 
 **Dispatch/worker trace update:** within one Agent stream, tool blocks are awaited sequentially. Detached runs are keyed by session, so same-session replacement is not a process-wide concurrency limit and independent sessions can still run concurrently. Blocking media work is dispatched through `asyncio.to_thread`; cancelling its awaiting coroutine does not stop the underlying worker. The video temporary-directory path can begin cleanup while an ffmpeg worker is still running. The upload setting named `max_concurrent_uploads=3` is actually a per-IP recent-event threshold over 10 seconds, with a separate 60-events-per-minute cap; it is not an in-flight or global media-work limit.
 
-**Current implementation handoff — staged installation authorized (2026-12-16):** the separate [Installation Guide](./3.installation/ODYSSEUS-INSTALLATION-GUIDE.md) now defines a read-only pre-flight work package PF-00 through PF-09 in §8. PF-00 documentation/authority reconciliation is PASS; PF-01 through PF-06 require fresh host or source evidence; PF-07 remains blocked by the ChromaDB 1.5.9 image prohibition unless the selected initial profile formally excludes Chroma; PF-08 is a proposed, unapproved feature profile; PF-09 authorization is granted; unresolved technical gates still constrain the initial profile. No host inspection has yet been represented as executed. Scoped Odysseus project/image/container/network/volume creation and manual deployment actions are authorized when justified by the selected profile. Host firewall/DNS/routing/kernel/systemd changes, privileged mode, broad host mounts, boot autostart and changes to protected services remain outside scope. The next action is to reconcile the active upstream source/build baseline and define the smallest useful restricted core-app profile. Preserve unrelated protected projects and redact secrets. The proposed feature/admission matrix and cross-path resource-lifecycle contract remain unapproved. Do not select numeric concurrency, queue, byte or memory limits until the exact image/runtime and representative workloads can be measured. Gate 7 must not begin until Gate 6 formally closes. See audit v3.50 §§12 and 18.6, 18.17–18.18 and installation guide §§6.5–6.8.
+**Current implementation handoff — Stage 1 candidate selected (2026-12-16):** the user explicitly authorized staged installation. The current upstream candidate is odysseus-dev/odysseus@0c0309a147b96bdae32bd158464147be22be5c75 (1.0.4-dev.s1), with immutable multi-architecture image digest sha256:4837cfad77b313133951a184f7cec2cf19ed4221a9ccd391f2b7f32adc66e1b6. CI, native tests, CodeQL and Docker publish all succeeded. The installation guide now defines Stage 1 as a restricted core UI/auth bootstrap: rootless Podman, explicit MAP-F UID/GID mappings, one /app/data named volume, bounded tmpfs for additional writable paths, read-only root, all capabilities dropped, no-new-privileges, internal no-egress network, and loopback-only port 7011. ChromaDB 1.5.9 and SearXNG are excluded; no provider credentials, LocalAI route, external egress, MCP, host mounts or autonomous shell/Python execution are admitted. The stock image lacks Bubblewrap, so native Agent shell/Python fails closed. No image has yet been pulled to the Deck and no host resource has been created. Gate 6 remains OPEN; Gate 7 remains blocked; PF-06 evidence is captured but not accepted until exact Deck runtime verification. Next: prepare the bounded Stage 1 deployment script and perform read-only host/resource preflight, then execute the authorized pull/create/start stages. Preserve protected Deck services and do not request the Chroma retention decision again. See audit v3.51 §§12, 18.6, 18.18–18.19 and installation guide §§3.3, 6.8.
 
 ### Mandatory continuity protocol
 
