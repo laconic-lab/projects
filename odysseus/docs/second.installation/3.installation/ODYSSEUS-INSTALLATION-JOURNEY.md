@@ -1,7 +1,7 @@
 # Odysseus — Installation Journey
 
 **Scope:** Chronological record of the second rebuild's installation workstream.  
-**Current state:** Stage 1 core UI/auth container is running at `127.0.0.1:7011`; installer acceptance checks passed. Network attachment requires one additional inspection because the container summary reports `NetworkMode=bridge`.  
+**Current state:** Stage 1 core UI/auth container is running at `127.0.0.1:7011`. The named-network attachment and `Internal=true` property are verified; MOUNT-02 audit probe container and orphaned volume have been removed. Stage 1 remains partially accepted pending authenticated application and remaining security/recovery checks.  
 **Last updated:** 2026-12-16
 
 This document is the chronological installation record and the command ledger for Stage 1. It records the exact host commands used, observed outputs, decisions, failures, corrections and outcomes. It is not the authoritative deployment design or security-gate ledger.
@@ -23,29 +23,21 @@ This document is the chronological installation record and the command ledger fo
 | 2026-12-16 | Immutable image pulled and verified | The exact published digest was pulled successfully. Its AMD64 architecture and embedded source commit were verified. |
 | 2026-12-16 | Stage 1 resources prepared | The project root `/home/deck/odysseus-box`, its protected environment file, named volume `odysseus-data` and internal network `odysseus-internal` were created. Preserve these exact resources; do not broadly prune or recreate them. |
 | 2026-12-16 | First Stage 1 installer attempt blocked | The first installer reached `podman create` and failed with exit status 125 because Podman rejected `uid=1000` in the `--tmpfs` options. No application container was created or started. The project root, protected environment file, volume and network remain and must be preserved. |
-| 2026-12-16 | Corrected Stage 1 installer executed | The revised script passed the user's `bash -n` check (no syntax error was reported) and ran successfully. It reused the verified project root, volume and internal network, created and started `odysseus-box`, passed its health, identity, MAP-F, capability, no-new-privileges, read-only-root, mount-flag, cgroup, tested TCP-egress, loopback-listener and restart-persistence checks, and printed `PASS: restricted core UI/auth container running at http://127.0.0.1:7011/`. The report also printed `NETWORK=bridge`; actual network attachment must be inspected before accepting the no-egress boundary. |
+| 2026-12-16 | Corrected Stage 1 installer executed | The revised script passed the user's `bash -n` check (no syntax error was reported) and ran successfully. It reused the verified project root, volume and internal network, created and started `odysseus-box`, passed its health, identity, MAP-F, capability, no-new-privileges, read-only-root, mount-flag, cgroup, tested TCP-egress, loopback-listener and restart-persistence checks, and printed `PASS: restricted core UI/auth container running at http://127.0.0.1:7011/`. The report's `NETWORK=bridge` field was subsequently reconciled with direct inspection: the container is attached to `odysseus-internal`, whose `Internal=true` property was confirmed. |\n| 2026-12-16 | Obsolete MOUNT-02 audit probe retired | Removed the exact container `odysseus-mount02-probe-20261109`; verified its only volume mount was `odysseus-mount02-data-20261109`, `MountCount=0`, and no containers referenced it. Removed that exact volume; a subsequent `podman volume inspect` returned `[]` and `Error: no such volume`. No broad prune was used and the Stage 1 container/resources were preserved. |
 
 ## Current handoff
 
-**Stage 1 status:** **CORE UI/AUTH RUNNING — NETWORK ATTACHMENT VERIFICATION PENDING.**
+**Stage 1 status:** **CORE UI/AUTH RUNNING — NETWORK ATTACHMENT VERIFIED; APPLICATION ACCEPTANCE PARTIAL.**
 
 - Container: `odysseus-box`; local UI: `http://127.0.0.1:7011/`.
-- Persistent volume: `odysseus-data` (preserve); internal network resource: `odysseus-internal` (preserve).
-- The installer completed its sequential acceptance checks and printed PASS. It confirmed the health endpoint, container identity and namespace maps, zero effective capabilities, no-new-privileges, read-only root, required mount flags, cgroup ceilings, blocked TCP connection to `1.1.1.1:443`, loopback-only host listener, and data persistence across a container restart.
-- **Open anomaly:** the installer’s inspect summary printed `NETWORK=bridge`, because it reports `.HostConfig.NetworkMode`. The actual network attachment and internal-network properties still need direct inspection. Do not claim the network boundary fully accepted until that is resolved.
-- ChromaDB 1.5.9 and SearXNG remain excluded. No provider credentials, LocalAI route, MCP, host mounts or autonomous shell/Python execution are admitted.
+- Persistent volume: `odysseus-data` (preserve); internal network: `odysseus-internal` (preserve).
+- Installer checks passed for health, identity/MAP-F, zero effective capabilities, no-new-privileges, read-only root, mount flags, cgroup ceilings, the tested TCP connection to `1.1.1.1:443`, loopback-only publication and data persistence across restart.
+- Direct inspection confirmed the container is attached to `odysseus-internal`; `podman network inspect` confirmed `Internal=true` and driver `bridge`. The reported `NetworkMode=bridge` is the network-mode label and does not mean the container is attached to the default Podman bridge.
+- This resolves the attachment ambiguity, but does not constitute a complete egress assessment. Authenticated first login/readiness, one-time password-file removal, Agent shell/Python fail-closed behavior, MCP state, backup/restore and exact rollback remain pending.
+- Obsolete audit resources `odysseus-mount02-probe-20261109` and `odysseus-mount02-data-20261109` were removed and their absence verified. No broad prune was used.
+- ChromaDB 1.5.9 and SearXNG remain excluded. No provider credentials, LocalAI route, MCP servers, host mounts or autonomous shell/Python execution are admitted.
 
-### Pending network inspection commands
-
-Run these as `deck` on the SteamOS host. They are read-only:
-
-```bash
-podman inspect --format 'NetworkMode={{.HostConfig.NetworkMode}} Networks={{json .NetworkSettings.Networks}}' odysseus-box
-
-podman network inspect --format 'Name={{.Name}} Internal={{.Internal}} Driver={{.Driver}}' odysseus-internal
-```
-
-Record the complete output here after review. Preserve the running container and all resources while investigating; do not recreate or reconfigure the network based only on the `NETWORK=bridge` summary field.
+The canonical Phase 1.4 audit remains authoritative for Gate 6/Gate 7 status and all technical blockers. The installation guide remains authoritative for the approved deployment design and procedures.
 
 The canonical Phase 1.4 audit remains authoritative for Gate 6/Gate 7 status and all technical blockers. The installation guide remains authoritative for the approved deployment design and procedures.
 
@@ -106,7 +98,7 @@ PASS: restricted core UI/auth container running at http://127.0.0.1:7011/
 Container=odysseus-box Volume=odysseus-data (preserve) Network=odysseus-internal
 ```
 
-The `NETWORK=bridge` field is `.HostConfig.NetworkMode`, not yet proof of which named network appears in `.NetworkSettings.Networks`. Resolve it using the pending read-only inspection commands above.
+The `NETWORK=bridge` field is `.HostConfig.NetworkMode`. Subsequent read-only inspection confirmed `.NetworkSettings.Networks` contains `odysseus-internal`, and that network reports `Internal=true` with driver `bridge`.
 
 ### 3. One-time administrator credential retrieval
 
@@ -128,6 +120,50 @@ podman start odysseus-box
 The installer itself performed a stop/start cycle and verified that the application health endpoint returned and a test marker in `/app/data` survived the restart. These commands are also the documented manual lifecycle controls; no autostart was configured.
 
 ---
+
+### 5. MOUNT-02 audit probe cleanup
+
+The obsolete audit probe was no longer required for Stage 1. Its removal was narrowly scoped after verifying that its only mount was the old dedicated volume and that no other container referenced that volume.
+
+Container removal:
+
+```bash
+podman rm odysseus-mount02-probe-20261109
+```
+
+Output:
+
+```text
+odysseus-mount02-probe-20261109
+```
+
+The old volume was inspected first and showed `MountCount=0`. The exact-reference check returned no containers:
+
+```bash
+podman ps -a --filter volume=odysseus-mount02-data-20261109 \
+  --format 'Container={{.Names}} Status={{.Status}}'
+```
+
+No output was returned. The exact volume was then removed and its absence verified:
+
+```bash
+podman volume rm odysseus-mount02-data-20261109
+podman volume inspect odysseus-mount02-data-20261109
+```
+
+Observed output:
+
+```text
+odysseus-mount02-data-20261109
+[]
+Error: no such volume odysseus-mount02-data-20261109
+```
+
+No prune command was used. The current Stage 1 container, `odysseus-data` volume and `odysseus-internal` network were preserved.
+
+### Legacy status-script limitation
+
+The legacy `CheckBoxStatus.sh` Odysseus line reports a hard-coded status for the decommissioned first installation. It is not a valid Stage 1 health indicator and was not used as deployment evidence. The script was not modified.
 
 ## Recordkeeping
 
