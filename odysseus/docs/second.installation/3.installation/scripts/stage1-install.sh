@@ -194,6 +194,7 @@ ENV
     --publish "127.0.0.1:$PORT:7000" \
     --memory=2g \
     --cpus=2 \
+    --memory-swap=2g \
     --pids-limit=128 \
     --restart=no \
     --stop-timeout=45 \
@@ -263,7 +264,7 @@ TMPFS={{json .HostConfig.Tmpfs}}' "$CONTAINER"
     echo "STOP: /app/data is not owned by container UID/GID 1000:1000."; return 1;
   }
 
-  local status root_opts mem_max cpu_max pids_max
+  local status root_opts mem_max mem_swap_max cpu_max pids_max
   status="$(podman exec "$CONTAINER" grep -E '^(CapEff|NoNewPrivs):' /proc/self/status)"
   grep -qE '^CapEff:[[:space:]]*0+$' <<<"$status" || { echo "STOP: effective capabilities are not zero."; return 1; }
   grep -qE '^NoNewPrivs:[[:space:]]*1$' <<<"$status" || { echo "STOP: NoNewPrivs is not set."; return 1; }
@@ -293,9 +294,11 @@ TMPFS={{json .HostConfig.Tmpfs}}' "$CONTAINER"
   fi
 
   mem_max="$(podman exec "$CONTAINER" cat /sys/fs/cgroup/memory.max)"
+  mem_swap_max="$(podman exec "$CONTAINER" cat /sys/fs/cgroup/memory.swap.max)"
   cpu_max="$(podman exec "$CONTAINER" cat /sys/fs/cgroup/cpu.max)"
   pids_max="$(podman exec "$CONTAINER" cat /sys/fs/cgroup/pids.max)"
   [[ "$mem_max" == "2147483648" ]] || { echo "STOP: memory limit not enforced (memory.max=$mem_max)."; return 1; }
+  [[ "$mem_swap_max" == "0" ]] || { echo "STOP: container swap is not disabled (memory.swap.max=$mem_swap_max)."; return 1; }
   [[ "$cpu_max" == "200000 100000" ]] || { echo "STOP: CPU limit not enforced (cpu.max=$cpu_max)."; return 1; }
   [[ "$pids_max" == "128" ]] || { echo "STOP: PID limit not enforced (pids.max=$pids_max)."; return 1; }
 
@@ -304,7 +307,7 @@ TMPFS={{json .HostConfig.Tmpfs}}' "$CONTAINER"
   printf 'CapEff / NoNewPrivs: %s\n' "$status"
   printf 'Root mount options: %s\n' "$root_opts"
   printf 'Data volume mount options: %s\n' "$data_opts"
-  printf 'cgroup memory.max=%s cpu.max=%s pids.max=%s\n' "$mem_max" "$cpu_max" "$pids_max"
+  printf 'cgroup memory.max=%s memory.swap.max=%s cpu.max=%s pids.max=%s\n' "$mem_max" "$mem_swap_max" "$cpu_max" "$pids_max"
 
   printf '\n===== 9. VERIFY INTERNAL EGRESS BLOCK AND LOOPBACK-ONLY HOST BIND =====\n'
   if podman exec "$CONTAINER" python3 -c 'import socket; s=socket.socket(); s.settimeout(3); s.connect(("1.1.1.1",443)); print("connected")' >/dev/null 2>&1; then
