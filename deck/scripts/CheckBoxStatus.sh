@@ -21,9 +21,6 @@ PROJECT="/home/deck/LocalAIProject"
 LOCALAI_STOP="$PROJECT/scripts/localai-stop.sh"
 SHYRKA_STOP="/home/deck/LocalAIProject/AIAgent/dashboard/webui-stop.sh"
 STABLE_STOP="/home/deck/StableDiffusionProject/sd-stop.sh"
-ODYSSEUS_STOP="/home/deck/OdysseusProject/decktools/odysseus_stop.sh"
-ODYSSEUS_PID_FILE="/home/deck/OdysseusProject/decktools/runtime/odysseus.pid"
-ODYSSEUS_CHROMA_MARKER="/home/deck/OdysseusProject/decktools/runtime/chromadb.started-by-odysseus"
 
 say()   { printf '%s\n' "$*"; }
 good()  { printf '%s[OK]%s %s\n' "$GREEN" "$RESET" "$*"; }
@@ -97,58 +94,6 @@ except Exception:
 
 process_running() {
     process_state "$1" "$2"
-}
-
-# Odysseus requires exact argv + PID-file identity before it can be stopped.
-# Return codes: 0 = one exact process matches its PID file,
-# 1 = process and PID file both absent, 2 = mismatch/multiple/unknown.
-odysseus_process_state() {
-    local state output
-
-    state="$(box_state "$ODYSSEUS_BOX")"
-    if [[ "$state" == "exited" || "$state" == "stopped" ]]; then
-        return 1
-    fi
-    [[ "$state" == "running" ]] || return 2
-
-    output="$(podman exec "$ODYSSEUS_BOX" /usr/bin/python3 -c '
-import glob, os, sys
-expected = [
-    b"/home/deck/OdysseusProject/.venv/bin/python",
-    b"-m", b"uvicorn", b"app:app",
-    b"--host", b"0.0.0.0", b"--port", b"7011",
-]
-pid_file = sys.argv[1]
-try:
-    found = []
-    for path in glob.glob("/proc/[0-9]*/cmdline"):
-        try:
-            with open(path, "rb") as stream:
-                raw = stream.read()
-        except OSError:
-            continue
-        argv = [part for part in raw.split(b"\0") if part]
-        if argv == expected:
-            found.append(path.split("/")[2])
-    exists = os.path.exists(pid_file)
-    if len(found) == 0 and not exists:
-        print("ABSENT")
-    elif len(found) == 1 and exists:
-        with open(pid_file, "r", encoding="ascii") as stream:
-            recorded = stream.read().strip()
-        print("RUNNING" if recorded.isdigit() and recorded == found[0] else "UNKNOWN")
-    else:
-        print("UNKNOWN")
-except Exception:
-    print("UNKNOWN")
-    sys.exit(2)
-' "$ODYSSEUS_PID_FILE" 2>/dev/null)" || return 2
-
-    case "$output" in
-        RUNNING) return 0 ;;
-        ABSENT)  return 1 ;;
-        *)       return 2 ;;
-    esac
 }
 
 # Return codes: 0 = Stable server found, 1 = confirmed absent, 2 = unknown.
@@ -317,23 +262,22 @@ show_status() {
         printf '%s%s%s\n' "$YELLOW" "$state" "$RESET"
     fi
 
-    printf 'Odysseus: '
+    printf 'Odysseus Stage 1 container (%s): ' "$ODYSSEUS_BOX"
     state="$(box_state "$ODYSSEUS_BOX")"
     if [[ "$state" == "running" ]]; then
-        if odysseus_process_state; then
-            good "Uvicorn running — PID file matches"
+        good "running"
+        printf 'Odysseus health (host loopback :7011): '
+        if curl --silent --show-error --fail --max-time 3 \
+            http://127.0.0.1:7011/api/health >/dev/null 2>&1; then
+            good "healthy"
         else
-            odysseus_status_rc=$?
-            if [[ "$odysseus_status_rc" -eq 1 ]]; then
-                warn "application stopped"
-            else
-                bad "process/PID state unknown or mismatched"
-            fi
+            warn "health endpoint unavailable — container is running, application health not confirmed"
         fi
     else
         printf '%s%s%s\n' "$YELLOW" "$state" "$RESET"
     fi
-    printf 'Odysseus UI:   http://192.168.1.161:7011/\n'
+    printf 'Odysseus UI (Deck only): http://127.0.0.1:7011/\n'
+    printf 'Odysseus UI (Mint SSH tunnel): http://127.0.0.1:17011/\n'
 
     line
     printf '%bDISTROBOX INVENTORY%b\n' "$BOLD" "$RESET"
@@ -347,6 +291,7 @@ show_status() {
     line
     say "Unknown boxes are displayed for visibility but are never auto-stopped."
     say "SSH and both Pi-hole components are excluded from shutdown actions."
+    say "Odysseus is status-only here; use its dedicated lifecycle scripts."
 }
 
 stop_localai_service() {
@@ -374,10 +319,6 @@ shutdown_menu() {
     local localai_ok=2
     local shyrka_ok=2
     local stable_ok=2
-    local odysseus_ok=2
-    local odysseus_rc=2
-    local chroma_marker_state=2
-    local marker_rc chroma_state
     local answer
     local ollama_rc webui_rc shyrka_rc stable_rc
     local unknown
@@ -398,36 +339,6 @@ shutdown_menu() {
         y|Y) all=0 ;;
         *) say "No changes requested."; return 0 ;;
     esac
-
-    # Establish Odysseus state using exact argv + matching PID-file identity.
-    if odysseus_process_state; then
-        odysseus_ok=0
-    else
-        odysseus_rc=$?
-        [[ "$odysseus_rc" -eq 1 ]] && odysseus_ok=1 || odysseus_ok=2
-    fi
-
-    # Read ChromaDB ownership without changing it.
-    if box_running "$ODYSSEUS_BOX"; then
-        if podman exec "$ODYSSEUS_BOX" test -e "$ODYSSEUS_CHROMA_MARKER" 2>/dev/null; then
-            chroma_marker_state=1
-        else
-            marker_rc=$?
-            [[ "$marker_rc" -eq 1 ]] && chroma_marker_state=0 || chroma_marker_state=2
-        fi
-    elif [[ "$(box_state "$ODYSSEUS_BOX")" == "exited" || "$(box_state "$ODYSSEUS_BOX")" == "stopped" ]]; then
-        chroma_marker_state=0
-    else
-        chroma_marker_state=2
-    fi
-
-    # If Odysseus is absent but still owns ChromaDB, run its STOP script
-    # for ownership cleanup before considering the Distrobox shutdown.
-    if [[ "$chroma_marker_state" -eq 2 ]]; then
-        odysseus_ok=2
-    elif [[ "$odysseus_ok" -eq 1 && "$chroma_marker_state" -eq 1 ]]; then
-        odysseus_ok=0
-    fi
 
     # Establish LocalAI and Shyrka states independently.
     if ! box_running "$LOCALAI_BOX"; then
@@ -531,49 +442,6 @@ shutdown_menu() {
         *) warn "Shyrka process state is unknown; refusing its stop operation and box shutdown." ;;
     esac
 
-    # Odysseus stop + independent process/PID/ownership verification.
-    case "$odysseus_ok" in
-        0)
-            if [[ "$all" -eq 1 ]] || ask_yes "Stop Odysseus gracefully?"; then
-                if [[ "$chroma_marker_state" -eq 2 ]]; then
-                    odysseus_ok=2
-                    bad "ChromaDB ownership state is unknown; refusing Odysseus stop."
-                elif stop_odysseus_service; then
-                    if odysseus_process_state; then
-                        odysseus_ok=0
-                        bad "Odysseus is still running; odysseus-box will be kept running."
-                    else
-                        odysseus_rc=$?
-                        if [[ "$odysseus_rc" -eq 1 ]] &&
-                           podman exec "$ODYSSEUS_BOX" test ! -e "$ODYSSEUS_CHROMA_MARKER" 2>/dev/null; then
-                            if [[ "$chroma_marker_state" -eq 1 ]]; then
-                                chroma_state="$(podman inspect --format '{{.State.Status}}' odysseus-chromadb 2>/dev/null)" || chroma_state="unknown"
-                                if [[ "$chroma_state" == "exited" || "$chroma_state" == "stopped" ]]; then
-                                    odysseus_ok=1
-                                    good "Odysseus and owned ChromaDB shutdown verified."
-                                else
-                                    odysseus_ok=2
-                                    bad "Owned ChromaDB is not confirmed stopped; keeping odysseus-box."
-                                fi
-                            else
-                                odysseus_ok=1
-                                good "Odysseus process and PID file verified absent; unowned ChromaDB left untouched."
-                            fi
-                        else
-                            odysseus_ok=2
-                            bad "Odysseus process/PID or ownership state is unknown after stop."
-                        fi
-                    fi
-                else
-                    odysseus_ok=0
-                    bad "Odysseus stop script failed; odysseus-box will be kept running."
-                fi
-            fi
-            ;;
-        1) good "Odysseus process and PID file verified absent." ;;
-        *) warn "Odysseus process/PID state is unknown or mismatched; refusing stop and box shutdown." ;;
-    esac
-
     # Stable Diffusion stop + independent post-stop verification.
     if ! box_running "$STABLE_BOX"; then
         case "$(box_state "$STABLE_BOX")" in
@@ -643,15 +511,8 @@ shutdown_menu() {
         fi
     fi
 
-    if box_running "$ODYSSEUS_BOX"; then
-        if [[ "$odysseus_ok" -eq 1 ]]; then
-            if [[ "$all" -eq 1 ]] || ask_yes "Stop odysseus-box now?"; then
-                stop_box "$ODYSSEUS_BOX" || true
-            fi
-        else
-            warn "Keeping odysseus-box running because Odysseus shutdown was not fully verified."
-        fi
-    fi
+    # Odysseus is deliberately not stopped from this legacy multi-service menu.
+    # Stage 1 has dedicated lifecycle scripts; use those for shutdown.
 
     say "Shutdown sequence finished. Review any warnings above."
 }
