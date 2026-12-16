@@ -6241,6 +6241,7 @@ Entries are ordered by version, newest first. Each row records one canonical-doc
 
 | Version | Date | Change |
 |---|---|---|
+| 3.61 | 2026-12-16 | Recorded direct confirmation that `odysseus-box` is attached to `odysseus-internal` with `Internal=true`; clarified that `NetworkMode=bridge` is not default-bridge membership. Recorded exact removal and absence verification of the obsolete MOUNT-02 probe container and orphaned volume. Updated current handoff to post-install Stage 1 acceptance; Gate 6/7 remain open and no complete egress or application acceptance is inferred. |
 | 3.60 | 2026-12-16 | Recorded the corrected Stage 1 run: container started and scoped health, MAP-F, capability, mount, cgroup, tested TCP-egress, loopback and persistence checks passed. Flagged `NetworkMode=bridge` for direct network-attachment inspection; authenticated login/readiness, Agent/MCP and backup/restore remain pending. Gate 6 OPEN; Gate 7 remains blocked pending its full scope. |
 | 3.57 | 2026-12-16 | Added the exact Podman 6.0.2 `podman create` reference for total-memory-plus-swap semantics and recorded the byte-exact 2 GiB memory / 1 MiB swap calculation used by the Stage 1 script. |
 | 3.56 | 2026-12-16 | Reconciled the audit's top-level authority/verdict language with the user's explicit 2026-12-16 Stage 1 authorization. Clarified that authorization does not pass Gate 6/7 or admit later capabilities; historical no-authorization statements remain tied to their dated decisions. |
