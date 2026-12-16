@@ -533,7 +533,7 @@ Separate these asset classes:
 
 A container is not a backup. A build recipe is not a backup of user data. A successful archive command is not proof of a usable restore.
 
-## 11. Installation record — to be completed only after authorization
+## 11. Installation record — active staged implementation
 
 When installation is eventually authorized and performed, record:
 
@@ -644,7 +644,7 @@ The latest audit blockers and constraints carried into this guide are:
 | Root filesystem | Read-only; all capabilities dropped; no-new-privileges |
 | Persistent state | One named volume at /app/data, container-visible UID/GID 1000:1000 |
 | Additional writable paths | Bounded tmpfs at /app/logs, /app/.ssh, /app/.local, /app/.cache, /app/.npm, /app/bin, /app/.config, /app/llama.cpp and /app/services/cache/search |
-| Temporary storage | /tmp 256 MiB rw,nosuid,nodev,noexec; /dev/shm 65,536,000 bytes rw,nosuid,nodev,noexec; /var/tmp remains non-writable. These ceilings are provisional until measured. |
+| Temporary storage | /tmp 256 MiB rw,nosuid,nodev,noexec; /dev/shm remains read-only; /var/tmp remains non-writable. Stage 1 excludes browser/ML shared-memory workloads. The /tmp ceiling is provisional until measured. |
 | Network | Dedicated internal no-egress Podman network; only 127.0.0.1:7011 on the host maps to container port 7000 |
 | Resource ceilings | Candidate 2 GiB memory, 2 CPUs and 128 PIDs; enforcement must be inspected and tested |
 | Authentication | AUTH_ENABLED=true; LOCALHOST_BYPASS=false; generated one-time admin password stored only in the data volume |
@@ -658,11 +658,36 @@ The application UI and authentication can be validated in this stage. Cloud/loca
 
 Do not mark Gate 6 or Gate 7 PASS from the disposable MOUNT-02 probe. The exact upstream image must prove startup under the explicit mapping, volume ownership, tmpfs mounts, read-only root and cgroup limits. Do not remove the data volume after a failed startup; preserve it for diagnosis. Rollback may remove only the exact Stage 1 container/network and must preserve the data volume unless the user separately directs otherwise.
 
+### 6.9 Stage 1 installer — reviewed deployment script
+
+The controlled Stage 1 installer is [scripts/stage1-install.sh](scripts/stage1-install.sh).
+
+It performs a strict host/runtime preflight before any deployment resource is created. If the SteamOS version, kernel, Podman version, rootless parent UID/GID map, free storage, project-root state, resource names or host port differ from the reviewed baseline, it stops without trying to repair or bypass the difference.
+
+If preflight passes, it:
+- pulls the exact multi-architecture image digest in §3.3 and verifies the embedded source commit;
+- creates /home/deck/odysseus-box and a non-secret mode-0600 environment file;
+- creates only the odysseus-data named volume and odysseus-internal network;
+- creates the container using explicit MAP-F UID/GID mappings, process UID/GID 1000:1000, read-only root, all capabilities dropped, no-new-privileges, no host binds, noexec/nosuid/nodev on persistent data, bounded tmpfs overlays, internal no-egress networking and loopback-only publication;
+- starts the app and verifies health, identity, capabilities, mount flags, cgroup limits, egress denial, loopback listener and data persistence across a manual restart.
+
+The script writes a timestamped report to Desktop and does not print the generated administrator password. It prints a local command for retrieving the one-time password from the protected volume; retrieve it before first login and store it in the user's password manager. Never paste the password into this chat or a report.
+
+Download, inspect and syntax-check before execution; do not pipe a remote script directly into Bash:
+
+    curl -fsSLo /tmp/odysseus-stage1-install.sh https://raw.githubusercontent.com/laconic-lab/projects/main/odysseus/docs/second.installation/3.installation/scripts/stage1-install.sh
+    bash -n /tmp/odysseus-stage1-install.sh
+    less /tmp/odysseus-stage1-install.sh
+    bash /tmp/odysseus-stage1-install.sh
+
+A failure after resource creation stops only the exact Stage 1 container and preserves the volume, network, project root and report for diagnosis. Do not rerun the script or remove resources until the failure has been reviewed. The script does not install host packages, use sudo/Distrobox, configure provider credentials, enable external egress, create ChromaDB/SearXNG, add host mounts/sockets/devices, or configure autostart.
+
 ## 12. Change history
 
 | Date | Change |
-| 2026-12-16 | Refreshed PF-06 to upstream commit 0c0309a and immutable multi-arch image digest; defined Stage 1 restricted core-app bootstrap with explicit UID/GID map, bounded tmpfs, internal no-egress network and loopback-only access. Installation is authorized; runtime acceptance remains pending. |
 |---|---|
+| 2026-12-16 | Added the Stage 1 installer script with strict host preflight, immutable digest verification, explicit MAP-F identity, restricted rootless runtime, read-only data and bounded writable overlays, internal no-egress network, loopback-only publication, cgroup/mount/health/persistence checks and safe failure preservation. Script is committed but has not been run on the Deck. |
+| 2026-12-16 | Refreshed PF-06 to upstream commit 0c0309a and immutable multi-arch image digest; defined Stage 1 restricted core-app bootstrap with explicit UID/GID map, bounded tmpfs, internal no-egress network and loopback-only access. Installation is authorized; runtime acceptance remains pending. |
 | 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized. |
 | 2026-12-12 | Reconciled the guide with Phase 1.4 audit v3.49. Corrected stale MOUNT-02 statements, recorded the current Gate 6/7 blockers and Chroma image prohibition, and added a proposed feature/admission matrix plus cross-path resource-lifecycle contract. The matrix is explicitly unapproved; no numeric limits, deployment actions or installation authorization were introduced.
-| 2026-12-12 | Recorded PF-06 upstream source/build review: active `dev` head is 236 commits ahead of the historical pin; reproducibility, writable-path, Bubblewrap and Agent network-boundary gaps remain unresolved. Updated the architecture and Gate 6 mount discussion. No image was pulled/built and installation remains unauthorized. |
+| 2026-12-12 | Recorded PF-06 upstream source/build review: active `dev` head is 236 commits ahead of the historical pin; reproducibility, writable-path, Bubblewrap and Agent network-boundary gaps remain unresolved. Updated the architecture and Gate 6 mount discussion. No image was pulled/built and installation remained unauthorized at that time; superseded by the user's 2026-12-16 authorization. |
