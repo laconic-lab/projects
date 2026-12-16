@@ -417,7 +417,7 @@ On capacity exhaustion, the design must reject before expensive work starts, ret
 
 ## 6.7 Current Phase 1.4 handoff — 2026-12-16
 
-The canonical audit is **v3.52**. It is ACTIVE — STAGED IMPLEMENTATION AUTHORIZED.
+The canonical audit is **v3.56**. It is ACTIVE — STAGED IMPLEMENTATION AUTHORIZED.
 
 The latest audit blockers and constraints carried into this guide are:
 
