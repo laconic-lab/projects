@@ -12,6 +12,10 @@ These scripts operate the existing restricted Stage 1 rootless Podman container.
 | `odysseus-health.sh` | Probe the unauthenticated liveness endpoint |
 | `odysseus-logs.sh` | Show recent logs; optionally follow them |
 
+## Archive
+
+Legacy scripts from the previous host-side Python/Uvicorn deployment are preserved, but must not be executed, in [`20261216.legacy-archive/`](20261216.legacy-archive/).
+
 ## Install on Steam Deck
 
 Download these files into:
