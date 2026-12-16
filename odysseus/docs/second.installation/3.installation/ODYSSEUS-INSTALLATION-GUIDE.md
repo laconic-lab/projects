@@ -358,9 +358,129 @@ The upstream Compose definition also mounts /app/static/fonts/custom only throug
 
 ChromaDB retention is an accepted architectural decision: a separate internal-only service, its own /data named volume, no host-published port, and independent backup/recovery. The currently pinned 1.5.9 image is **BLOCKED — DO NOT PULL OR RUN** because of CVE-2026-85664. The reviewed 1.5.10.dev326 tag is a development prerelease, not an accepted stable replacement. Chroma is therefore not ready for deployment. The upstream Compose app also depends on a healthy SearXNG service; that dependency must be retained, replaced or explicitly excluded in the selected feature profile.
 
-The tmpfs design policy remains provisional: bounded writable /tmp at 256 MiB, non-writable /var/tmp, and bounded writable /dev/shm at 65,536,000 bytes, with the recorded security mount options. The 256 MiB value is not a validated workload capacity.
+The audit's general tmpfs design policy remains provisional. Stage 1 uses bounded writable /tmp at 256 MiB, while /dev/shm and /var/tmp remain read-only because browser/ML shared-memory workloads are excluded. The /tmp value is not validated workload capacity.
 
-The exact application mount list, access modes, application-image compatibility and workload/exhaustion contract remain open in Phase 1.4. This guide does not authorize resource creation.
+The exact application mount list, access modes, application-image compatibility and workload/exhaustion contract remain open in Phase 1.4. Stage 1 resource creation is authorized only within the restricted profile and stop conditions in §§6.8–7.
+
+## 6.6 Initial deployment feature profile and admission matrix — PROPOSED
+
+**Purpose:** identify which capabilities may belong in the first restricted deployment and what enforcement must exist before each capability is admitted. This is a planning matrix, not a user-approved feature selection and not evidence that any feature has been safely deployed.
+
+The product vision describes Odysseus's broad intended capabilities. The initial deployment profile must be narrower. A feature is not enabled merely because upstream exposes it, because the UI displays it, or because an Agent prompt says not to use it.
+
+| Capability / entry point | Proposed initial disposition | Resource and authority considerations | Admission condition before enablement |
+|---|---|---|---|
+| Core conversation and Agent reasoning | **UNDECIDED** | Requires a selected model route, authentication boundary and known service topology. | Complete local-model/provider route decision and the corresponding network/security tests. |
+| Local model route (including a separate LocalAI service) | **DEFER** | Must not use or alter the existing protected LocalAI service as an unapproved test target. | Define a narrowly permitted route and prove it without general host/LAN egress; separately approve any interaction with an existing service. |
+| SQLite/JSON application persistence | **CANDIDATE — CONDITIONAL** | Sensitive state, auth/session data, uploads and Agent workspace converge beneath /app/data. | Validate the actual application image, fixed application identity, effective UID/GID map, data-root consistency, ownership, backup and restore. |
+| ChromaDB semantic/vector RAG | **DEFER — BLOCKED IMAGE** | Retained as a separate internal-only service with independent /data volume and recovery. Current 1.5.9 image is prohibited; no host-published port. | Review and accept a fixed stable image/digest, then validate private networking, storage, backup and recovery. |
+| General Agent filesystem access | **DISABLE** | Workspace and application path checks are not an OS sandbox; broad host/project access is prohibited. | A concrete narrow Inspector design, exact read-only path and independent enforcement tests would be required for any later access. |
+| Shell/Bash, arbitrary Python and detached execution | **DISABLE** | High-authority host/container execution; detached jobs and artifacts can outlive requests. | Separate execution architecture and externally enforced isolation, lifecycle, quotas and operator authorization. Not part of the initial profile. |
+| MCP and arbitrary tool/plugin execution | **DISABLE INITIALLY** | Tool names and prompts do not enforce authority; each server/tool expands network and data access. | Per-tool allowlist, identity, network, data and execution boundary reviewed and tested. |
+| Browser automation and arbitrary URL fetch | **DISABLE INITIALLY** | Browser subprocesses can spool stdout/stderr to temporary files; post-exit read limits do not bound write-time growth. | Decide whether browser is needed; enforce bounded capture during execution, child-process lifecycle and destination policy. |
+| Agent PDF/image/video processing | **DEFER PENDING ADMISSION DESIGN** | Multiple tools share /tmp; decoding/OCR/ffmpeg can expand RAM and temporary storage. | One common reservation mechanism across every enabled producer, bounded process lifecycle, measured resource envelope and exhaustion behavior. |
+| Local speech-to-text | **DEFER** | Local faster-whisper writes temporary audio and uses model RAM/compute; direct API route is separate from Agent tools. | Include the STT route and model workers in the shared resource contract; decide local versus provider mode. |
+| Memory PDF import | **DEFER** | Direct API upload and temporary PDF producer; upload bytes also occupy RAM. | Same document/media admission contract, safe worker cancellation and cleanup. |
+| Writing-style document extraction | **DEFER** | Direct upload and asyncio.to_thread worker; cancelling the awaiting coroutine does not terminate the worker. | Keep input/reservation alive until actual worker completion, or use a supervised terminable process. |
+| Scheduled email processing and PDF attachments | **DISABLE INITIALLY** | Background poller is an independent producer; attachment PDFs use temporary storage; email adds credentials and external side effects. | Credential broker, explicit user authorization, shared admission, scheduling/lifecycle and attachment cleanup policy. |
+| Document conversion and PDF form export | **DEFER** | LibreOffice worker owns temporary directory; FileResponse cleanup runs after response delivery; persistent compose staging is a separate quota class. | Reserve through worker exit, response completion and background cleanup; define persistent staging retention and quota. |
+| Email compose attachment staging | **DISABLE INITIALLY** | Persistent staging under application data, not ephemeral /tmp. | Define per-user/application quota, retention, cleanup, backup and deletion behavior. |
+| GFPGAN/local image enhancement | **DISABLE** | Optional model weights cache under the system temp directory; model package presence is not proof feature is enabled. | Keep disabled or move to a separately bounded persistent cache and include image/model RAM and compute. |
+| Integrations, provider APIs and cloud credentials | **UNDECIDED — NO DIRECT KEY ACCESS** | Provider keys must remain outside the application/Agent mounts; current broker implementation is not proven. | Implement and test a narrow provider broker as sole credential reader, with per-provider permissions and no raw key exposure. |
+| Cookbook, SSH, custom tools/packages and user-local installs | **DISABLE** | Upstream convenience mounts /app/.ssh and /app/.local would widen authority and persist executable tooling. | Separate reviewed design; not admitted by the initial restricted profile. |
+| Custom fonts | **DISABLE / REDESIGN** | Upstream path is outside DATA_DIR and conflicts with a read-only application root. | Disable writes or redesign under a separately reviewed data path. |
+| Scheduled jobs and background managers generally | **DISABLE INITIALLY** | Background work can consume resources independently of interactive sessions and survive browser disconnects. | Enumerate each worker, prove single-owner scheduling or cross-process coordination, and define stop/restart/recovery semantics. |
+
+### 6.6.1 Shared admission contract required for every enabled producer
+
+The Phase 1.4 source inventory (§18.16–§18.17) shows that a single semaphore around Agent media tools would be incomplete. If any document, media, STT, email, memory, browser or export path is enabled, all applicable entry points must participate in one enforceable workload contract.
+
+The contract must distinguish at least:
+
+1. **Ephemeral temporary storage:** reserve capacity before work begins; hold it until the actual worker/process exits and cleanup completes.
+2. **In-memory upload and transformation:** account for request-body bytes, decoded/intermediate representations, model memory and inference/CPU demand separately from disk reservations.
+3. **Persistent caches and staging:** use dedicated paths with independent quotas, retention, backup and cleanup; do not treat them as ephemeral /tmp work.
+4. **Detached operational artifacts:** if ever enabled, define their own storage and lifecycle contract; they are not covered merely by a media semaphore.
+5. **Browser subprocess output:** enforce a write-time output cap or bounded streaming capture, not only a post-execution read limit.
+
+A process-local semaphore is acceptable only if the final topology proves one application process and one owner for every relevant background poller. Otherwise, admission must coordinate across processes. For asyncio.to_thread, cancellation of the awaiting coroutine is not worker termination: source files and reservations must remain valid until the worker actually completes. PDF responses retain their reservation through response transmission and background cleanup.
+
+On capacity exhaustion, the design must reject before expensive work starts, return a controlled capacity error, avoid automatic retries, and admit new work only after the actual resource owner releases its reservation. **No numeric concurrency, queue, RAM or temporary-storage limits are selected here.** Derive them only after the exact runtime/image, feature set, worker topology and representative workload evidence are available.
+
+### 6.6.2 Profile decision status
+
+- The broad dispositions above remain assistant-proposed planning defaults; Stage 1 is the restricted implementation target explicitly defined in §6.8.
+- No capability outside the Stage 1 profile is silently enabled.
+- User approval is required before admitting later provider, local-model, MCP, shell/Python, browser, document/media, email or unattended integration capabilities.
+- Any selected feature that cannot satisfy its admission, isolation, lifecycle or recovery conditions remains disabled/deferred.
+- This matrix does not close Gate 6 or Gate 7. Stage 1 resource creation is authorized within the specific scope and stop conditions in §7.
+
+## 6.7 Current Phase 1.4 handoff — 2026-12-16
+
+The canonical audit is **v3.52**. It is ACTIVE — STAGED IMPLEMENTATION AUTHORIZED.
+
+The latest audit blockers and constraints carried into this guide are:
+
+- ChromaDB retention is accepted, but the pinned 1.5.9 image is **BLOCKED — DO NOT PULL OR RUN**; no accepted fixed stable candidate is recorded.
+- The cross-path producer inventory is complete only to the stated targeted source-review scope. The enabled-feature admission matrix and enforceable reservation/lifecycle interface are the next design dependencies.
+- The 256 MiB /tmp ceiling remains provisional, not validated workload capacity.
+- The actual Odysseus application image and application-identity mount compatibility have not been proven.
+- No numeric concurrency, queue, RAM or temporary-storage limits have been selected.
+- Installation is **AUTHORIZED — STAGED IMPLEMENTATION** by the user's explicit decision dated 2026-12-16. Gate status remains independent of authorization.
+
+- Current Stage 1 source candidate: upstream commit 0c0309a147b96bdae32bd158464147be22be5c75; immutable multi-arch image digest sha256:4837cfad77b313133951a184f7cec2cf19ed4221a9ccd391f2b7f32adc66e1b6. CI/native tests/CodeQL/publish succeeded; build reproducibility and exact Deck runtime acceptance remain incomplete.
+- The stock image does not install Bubblewrap. Native Agent shell/Python execution remains fail-closed; Stage 1 does not attempt to enable it.
+**Phase transition:** this guide is now the active implementation record. Stage 1 is limited to core UI/auth bootstrap and runtime acceptance; later AI/provider/service capabilities remain deferred until their boundaries are proven. This does not close or pass Phase 1.4; the audit remains authoritative for open gates.
+
+### 6.8 Stage 1 restricted core-app bootstrap — implementation target
+
+**Purpose:** install and verify the core Odysseus web application without admitting unproven Agent authority, provider egress or optional services. This is the first deployment stage, not the final product feature profile.
+
+| Dimension | Stage 1 disposition |
+|---|---|
+| Application image | Exact immutable multi-arch digest in §3.3; no mutable tag |
+| Container identity | Rootless Podman; explicit five-segment MAP-F UID/GID mapping; process UID/GID 1000:1000 |
+| Root filesystem | Read-only; all capabilities dropped; no-new-privileges |
+| Persistent state | One named volume at /app/data, container-visible UID/GID 1000:1000 |
+| Additional writable paths | Bounded tmpfs at /app/logs, /app/.ssh, /app/.local, /app/.cache, /app/.npm, /app/bin, /app/.config, /app/llama.cpp and /app/services/cache/search |
+| Temporary storage | /tmp 256 MiB rw,nosuid,nodev,noexec; /dev/shm remains read-only; /var/tmp remains non-writable. Stage 1 excludes browser/ML shared-memory workloads. The /tmp ceiling is provisional until measured. |
+| Network | Dedicated internal no-egress Podman network; only 127.0.0.1:7011 on the host maps to container port 7000 |
+| Resource ceilings | Candidate 2 GiB memory, 2 CPUs and 128 PIDs; enforcement must be inspected and tested |
+| Authentication | AUTH_ENABLED=true; LOCALHOST_BYPASS=false; generated one-time admin password stored only in the data volume |
+| Background work | Built-in MCP disabled; in-process tasks and email pollers disabled; model warmups and tool-index prewarm disabled |
+| Excluded services | ChromaDB, SearXNG, ntfy and all other optional service containers |
+| Excluded integrations | No provider API keys, LocalAI route, external egress, custom MCP servers, host Docker socket, host mounts or device access |
+| Agent execution | Native shell/Python unavailable because Bubblewrap is absent; enforcing mode must remain unchanged |
+| Lifecycle | Manual start/stop; no restart policy, systemd unit or boot autostart |
+
+The application UI and authentication can be validated in this stage. Cloud/local model access, search, RAG/vector memory, MCP and autonomous code execution are intentionally unavailable. Their absence is a scoped Stage 1 limitation, not an installation failure.
+
+Do not mark Gate 6 or Gate 7 PASS from the disposable MOUNT-02 probe. The exact upstream image must prove startup under the explicit mapping, volume ownership, tmpfs mounts, read-only root and cgroup limits. Do not remove the data volume after a failed startup; preserve it for diagnosis. Rollback may remove only the exact Stage 1 container/network and must preserve the data volume unless the user separately directs otherwise.
+
+### 6.9 Stage 1 installer — reviewed deployment script
+
+The controlled Stage 1 installer is [scripts/stage1-install.sh](scripts/stage1-install.sh).
+
+It performs a strict host/runtime preflight before any deployment resource is created. If the SteamOS version, kernel, Podman version, rootless parent UID/GID map, free storage, project-root state, resource names or host port differ from the reviewed baseline, it stops without trying to repair or bypass the difference.
+
+If preflight passes, it:
+- pulls the exact multi-architecture image digest in §3.3 and verifies the embedded source commit;
+- creates /home/deck/odysseus-box and a non-secret mode-0600 environment file;
+- creates only the odysseus-data named volume and odysseus-internal network;
+- creates the container using explicit MAP-F UID/GID mappings, process UID/GID 1000:1000, read-only root, all capabilities dropped, no-new-privileges, no host binds, noexec/nosuid/nodev on persistent data, bounded tmpfs overlays, internal no-egress networking and loopback-only publication;
+- starts the app and verifies health, identity, capabilities, mount flags, cgroup limits, egress denial, loopback listener and data persistence across a manual restart.
+
+The script writes a timestamped report to Desktop and does not print the generated administrator password. It prints a local command for retrieving the one-time password from the protected volume; retrieve it before first login and store it in the user's password manager. Never paste the password into this chat or a report.
+
+Download, inspect and syntax-check before execution; do not pipe a remote script directly into Bash:
+
+    curl -fsSLo /tmp/odysseus-stage1-install.sh https://raw.githubusercontent.com/laconic-lab/projects/main/odysseus/docs/second.installation/3.installation/scripts/stage1-install.sh
+    bash -n /tmp/odysseus-stage1-install.sh
+    less /tmp/odysseus-stage1-install.sh
+    bash /tmp/odysseus-stage1-install.sh
+
+A failure after resource creation stops only the exact Stage 1 container and preserves the volume, network, project root and report for diagnosis. Do not rerun the script or remove resources until the failure has been reviewed. The script does not install host packages, use sudo/Distrobox, configure provider credentials, enable external egress, create ChromaDB/SearXNG, add host mounts/sockets/devices, or configure autostart.
+
 
 ## 7. Stage-specific installation prerequisites and stop conditions
 
@@ -560,132 +680,7 @@ Do not fill these fields from assumptions or historical observations. Use the ac
 
 | Date | Change |
 |---|---|
-| 2026-12-16 | Recorded explicit user authorization for staged Odysseus installation, superseding the former all-gates-green authorization condition. Updated status and implementation workflow; Gate 6/7 and source/build blockers remain unchanged and continue to constrain enabled features. |
-| 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized. |
-| 2026-12-12 | Recorded PF-03 filesystem/inode capacity, PF-04 historical probe container and volume inventory with unresolved image/resource relationships, and PF-05 absence of the proposed project root. PF-04 remains partial; no host resources were changed and installation remains unauthorized. |
-
-
-## 6.6 Initial deployment feature profile and admission matrix — PROPOSED
-
-**Purpose:** identify which capabilities may belong in the first restricted deployment and what enforcement must exist before each capability is admitted. This is a planning matrix, not a user-approved feature selection and not evidence that any feature has been safely deployed.
-
-The product vision describes Odysseus's broad intended capabilities. The initial deployment profile must be narrower. A feature is not enabled merely because upstream exposes it, because the UI displays it, or because an Agent prompt says not to use it.
-
-| Capability / entry point | Proposed initial disposition | Resource and authority considerations | Admission condition before enablement |
-|---|---|---|---|
-| Core conversation and Agent reasoning | **UNDECIDED** | Requires a selected model route, authentication boundary and known service topology. | Complete local-model/provider route decision and the corresponding network/security tests. |
-| Local model route (including a separate LocalAI service) | **DEFER** | Must not use or alter the existing protected LocalAI service as an unapproved test target. | Define a narrowly permitted route and prove it without general host/LAN egress; separately approve any interaction with an existing service. |
-| SQLite/JSON application persistence | **CANDIDATE — CONDITIONAL** | Sensitive state, auth/session data, uploads and Agent workspace converge beneath /app/data. | Validate the actual application image, fixed application identity, effective UID/GID map, data-root consistency, ownership, backup and restore. |
-| ChromaDB semantic/vector RAG | **DEFER — BLOCKED IMAGE** | Retained as a separate internal-only service with independent /data volume and recovery. Current 1.5.9 image is prohibited; no host-published port. | Review and accept a fixed stable image/digest, then validate private networking, storage, backup and recovery. |
-| General Agent filesystem access | **DISABLE** | Workspace and application path checks are not an OS sandbox; broad host/project access is prohibited. | A concrete narrow Inspector design, exact read-only path and independent enforcement tests would be required for any later access. |
-| Shell/Bash, arbitrary Python and detached execution | **DISABLE** | High-authority host/container execution; detached jobs and artifacts can outlive requests. | Separate execution architecture and externally enforced isolation, lifecycle, quotas and operator authorization. Not part of the initial profile. |
-| MCP and arbitrary tool/plugin execution | **DISABLE INITIALLY** | Tool names and prompts do not enforce authority; each server/tool expands network and data access. | Per-tool allowlist, identity, network, data and execution boundary reviewed and tested. |
-| Browser automation and arbitrary URL fetch | **DISABLE INITIALLY** | Browser subprocesses can spool stdout/stderr to temporary files; post-exit read limits do not bound write-time growth. | Decide whether browser is needed; enforce bounded capture during execution, child-process lifecycle and destination policy. |
-| Agent PDF/image/video processing | **DEFER PENDING ADMISSION DESIGN** | Multiple tools share /tmp; decoding/OCR/ffmpeg can expand RAM and temporary storage. | One common reservation mechanism across every enabled producer, bounded process lifecycle, measured resource envelope and exhaustion behavior. |
-| Local speech-to-text | **DEFER** | Local faster-whisper writes temporary audio and uses model RAM/compute; direct API route is separate from Agent tools. | Include the STT route and model workers in the shared resource contract; decide local versus provider mode. |
-| Memory PDF import | **DEFER** | Direct API upload and temporary PDF producer; upload bytes also occupy RAM. | Same document/media admission contract, safe worker cancellation and cleanup. |
-| Writing-style document extraction | **DEFER** | Direct upload and asyncio.to_thread worker; cancelling the awaiting coroutine does not terminate the worker. | Keep input/reservation alive until actual worker completion, or use a supervised terminable process. |
-| Scheduled email processing and PDF attachments | **DISABLE INITIALLY** | Background poller is an independent producer; attachment PDFs use temporary storage; email adds credentials and external side effects. | Credential broker, explicit user authorization, shared admission, scheduling/lifecycle and attachment cleanup policy. |
-| Document conversion and PDF form export | **DEFER** | LibreOffice worker owns temporary directory; FileResponse cleanup runs after response delivery; persistent compose staging is a separate quota class. | Reserve through worker exit, response completion and background cleanup; define persistent staging retention and quota. |
-| Email compose attachment staging | **DISABLE INITIALLY** | Persistent staging under application data, not ephemeral /tmp. | Define per-user/application quota, retention, cleanup, backup and deletion behavior. |
-| GFPGAN/local image enhancement | **DISABLE** | Optional model weights cache under the system temp directory; model package presence is not proof feature is enabled. | Keep disabled or move to a separately bounded persistent cache and include image/model RAM and compute. |
-| Integrations, provider APIs and cloud credentials | **UNDECIDED — NO DIRECT KEY ACCESS** | Provider keys must remain outside the application/Agent mounts; current broker implementation is not proven. | Implement and test a narrow provider broker as sole credential reader, with per-provider permissions and no raw key exposure. |
-| Cookbook, SSH, custom tools/packages and user-local installs | **DISABLE** | Upstream convenience mounts /app/.ssh and /app/.local would widen authority and persist executable tooling. | Separate reviewed design; not admitted by the initial restricted profile. |
-| Custom fonts | **DISABLE / REDESIGN** | Upstream path is outside DATA_DIR and conflicts with a read-only application root. | Disable writes or redesign under a separately reviewed data path. |
-| Scheduled jobs and background managers generally | **DISABLE INITIALLY** | Background work can consume resources independently of interactive sessions and survive browser disconnects. | Enumerate each worker, prove single-owner scheduling or cross-process coordination, and define stop/restart/recovery semantics. |
-
-### 6.6.1 Shared admission contract required for every enabled producer
-
-The Phase 1.4 source inventory (§18.16–§18.17) shows that a single semaphore around Agent media tools would be incomplete. If any document, media, STT, email, memory, browser or export path is enabled, all applicable entry points must participate in one enforceable workload contract.
-
-The contract must distinguish at least:
-
-1. **Ephemeral temporary storage:** reserve capacity before work begins; hold it until the actual worker/process exits and cleanup completes.
-2. **In-memory upload and transformation:** account for request-body bytes, decoded/intermediate representations, model memory and inference/CPU demand separately from disk reservations.
-3. **Persistent caches and staging:** use dedicated paths with independent quotas, retention, backup and cleanup; do not treat them as ephemeral /tmp work.
-4. **Detached operational artifacts:** if ever enabled, define their own storage and lifecycle contract; they are not covered merely by a media semaphore.
-5. **Browser subprocess output:** enforce a write-time output cap or bounded streaming capture, not only a post-execution read limit.
-
-A process-local semaphore is acceptable only if the final topology proves one application process and one owner for every relevant background poller. Otherwise, admission must coordinate across processes. For asyncio.to_thread, cancellation of the awaiting coroutine is not worker termination: source files and reservations must remain valid until the worker actually completes. PDF responses retain their reservation through response transmission and background cleanup.
-
-On capacity exhaustion, the design must reject before expensive work starts, return a controlled capacity error, avoid automatic retries, and admit new work only after the actual resource owner releases its reservation. **No numeric concurrency, queue, RAM or temporary-storage limits are selected here.** Derive them only after the exact runtime/image, feature set, worker topology and representative workload evidence are available.
-
-### 6.6.2 Profile decision status
-
-- The dispositions above are **assistant-proposed planning defaults**, not user decisions.
-- No capability is silently enabled or permanently removed by this matrix.
-- The user must approve the actual initial feature set before implementation.
-- Any selected feature that cannot satisfy its admission, isolation, lifecycle or recovery conditions remains disabled/deferred.
-- This matrix does not close Gate 6 and does not authorize an image pull, build, container, service, network, mount or host change.
-
-## 6.7 Current Phase 1.4 handoff — 2026-12-12
-
-The canonical audit is **v3.50**. It is ACTIVE — STAGED IMPLEMENTATION AUTHORIZED.
-
-The latest audit blockers and constraints carried into this guide are:
-
-- ChromaDB retention is accepted, but the pinned 1.5.9 image is **BLOCKED — DO NOT PULL OR RUN**; no accepted fixed stable candidate is recorded.
-- The cross-path producer inventory is complete only to the stated targeted source-review scope. The enabled-feature admission matrix and enforceable reservation/lifecycle interface are the next design dependencies.
-- The 256 MiB /tmp ceiling remains provisional, not validated workload capacity.
-- The actual Odysseus application image and application-identity mount compatibility have not been proven.
-- No numeric concurrency, queue, RAM or temporary-storage limits have been selected.
-- Installation is **AUTHORIZED — STAGED IMPLEMENTATION** by the user's explicit decision dated 2026-12-16. Gate status remains independent of authorization.
-
-**Phase transition:** this guide is now the active implementation record. Stage 1 is limited to core UI/auth bootstrap and runtime acceptance; later AI/provider/service capabilities remain deferred until their boundaries are proven. This does not close or pass Phase 1.4; the audit remains authoritative for open gates.
-
-### 6.8 Stage 1 restricted core-app bootstrap — implementation target
-
-**Purpose:** install and verify the core Odysseus web application without admitting unproven Agent authority, provider egress or optional services. This is the first deployment stage, not the final product feature profile.
-
-| Dimension | Stage 1 disposition |
-|---|---|
-| Application image | Exact immutable multi-arch digest in §3.3; no mutable tag |
-| Container identity | Rootless Podman; explicit five-segment MAP-F UID/GID mapping; process UID/GID 1000:1000 |
-| Root filesystem | Read-only; all capabilities dropped; no-new-privileges |
-| Persistent state | One named volume at /app/data, container-visible UID/GID 1000:1000 |
-| Additional writable paths | Bounded tmpfs at /app/logs, /app/.ssh, /app/.local, /app/.cache, /app/.npm, /app/bin, /app/.config, /app/llama.cpp and /app/services/cache/search |
-| Temporary storage | /tmp 256 MiB rw,nosuid,nodev,noexec; /dev/shm remains read-only; /var/tmp remains non-writable. Stage 1 excludes browser/ML shared-memory workloads. The /tmp ceiling is provisional until measured. |
-| Network | Dedicated internal no-egress Podman network; only 127.0.0.1:7011 on the host maps to container port 7000 |
-| Resource ceilings | Candidate 2 GiB memory, 2 CPUs and 128 PIDs; enforcement must be inspected and tested |
-| Authentication | AUTH_ENABLED=true; LOCALHOST_BYPASS=false; generated one-time admin password stored only in the data volume |
-| Background work | Built-in MCP disabled; in-process tasks and email pollers disabled; model warmups and tool-index prewarm disabled |
-| Excluded services | ChromaDB, SearXNG, ntfy and all other optional service containers |
-| Excluded integrations | No provider API keys, LocalAI route, external egress, custom MCP servers, host Docker socket, host mounts or device access |
-| Agent execution | Native shell/Python unavailable because Bubblewrap is absent; enforcing mode must remain unchanged |
-| Lifecycle | Manual start/stop; no restart policy, systemd unit or boot autostart |
-
-The application UI and authentication can be validated in this stage. Cloud/local model access, search, RAG/vector memory, MCP and autonomous code execution are intentionally unavailable. Their absence is a scoped Stage 1 limitation, not an installation failure.
-
-Do not mark Gate 6 or Gate 7 PASS from the disposable MOUNT-02 probe. The exact upstream image must prove startup under the explicit mapping, volume ownership, tmpfs mounts, read-only root and cgroup limits. Do not remove the data volume after a failed startup; preserve it for diagnosis. Rollback may remove only the exact Stage 1 container/network and must preserve the data volume unless the user separately directs otherwise.
-
-### 6.9 Stage 1 installer — reviewed deployment script
-
-The controlled Stage 1 installer is [scripts/stage1-install.sh](scripts/stage1-install.sh).
-
-It performs a strict host/runtime preflight before any deployment resource is created. If the SteamOS version, kernel, Podman version, rootless parent UID/GID map, free storage, project-root state, resource names or host port differ from the reviewed baseline, it stops without trying to repair or bypass the difference.
-
-If preflight passes, it:
-- pulls the exact multi-architecture image digest in §3.3 and verifies the embedded source commit;
-- creates /home/deck/odysseus-box and a non-secret mode-0600 environment file;
-- creates only the odysseus-data named volume and odysseus-internal network;
-- creates the container using explicit MAP-F UID/GID mappings, process UID/GID 1000:1000, read-only root, all capabilities dropped, no-new-privileges, no host binds, noexec/nosuid/nodev on persistent data, bounded tmpfs overlays, internal no-egress networking and loopback-only publication;
-- starts the app and verifies health, identity, capabilities, mount flags, cgroup limits, egress denial, loopback listener and data persistence across a manual restart.
-
-The script writes a timestamped report to Desktop and does not print the generated administrator password. It prints a local command for retrieving the one-time password from the protected volume; retrieve it before first login and store it in the user's password manager. Never paste the password into this chat or a report.
-
-Download, inspect and syntax-check before execution; do not pipe a remote script directly into Bash:
-
-    curl -fsSLo /tmp/odysseus-stage1-install.sh https://raw.githubusercontent.com/laconic-lab/projects/main/odysseus/docs/second.installation/3.installation/scripts/stage1-install.sh
-    bash -n /tmp/odysseus-stage1-install.sh
-    less /tmp/odysseus-stage1-install.sh
-    bash /tmp/odysseus-stage1-install.sh
-
-A failure after resource creation stops only the exact Stage 1 container and preserves the volume, network, project root and report for diagnosis. Do not rerun the script or remove resources until the failure has been reviewed. The script does not install host packages, use sudo/Distrobox, configure provider credentials, enable external egress, create ChromaDB/SearXNG, add host mounts/sockets/devices, or configure autostart.
-
-## 12. Change history
-
-| Date | Change |
-|---|---|
+| 2026-12-16 | Added the Stage 1 installer script with strict host preflight, immutable digest/source verification, explicit MAP-F identity, restricted rootless runtime, read-only data and bounded writable overlays, internal no-egress network, loopback-only publication, cgroup/mount/health/persistence checks and safe failure preservation. Script is committed but has not been run on the Deck. |
 | 2026-12-16 | Added the Stage 1 installer script with strict host preflight, immutable digest verification, explicit MAP-F identity, restricted rootless runtime, read-only data and bounded writable overlays, internal no-egress network, loopback-only publication, cgroup/mount/health/persistence checks and safe failure preservation. Script is committed but has not been run on the Deck. |
 | 2026-12-16 | Refreshed PF-06 to upstream commit 0c0309a and immutable multi-arch image digest; defined Stage 1 restricted core-app bootstrap with explicit UID/GID map, bounded tmpfs, internal no-egress network and loopback-only access. Installation is authorized; runtime acceptance remains pending. |
 | 2026-11-09 | Created as a separate future installation planning document. Captures durable /home/deck/odysseus-box/ layout, SteamOS update resilience, Distrobox dedicated-HOME reminder, security requirements inherited from Phase 1.4, approval gates and future recovery requirements. No installation commands authorized. |
