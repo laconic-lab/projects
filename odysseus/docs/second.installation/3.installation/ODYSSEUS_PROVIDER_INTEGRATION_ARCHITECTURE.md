@@ -9,7 +9,10 @@
 **Implementation status:** Not started  
 **Canonical repository path:** `odysseus/docs/second.installation/3.installation/ODYSSEUS_PROVIDER_INTEGRATION_ARCHITECTURE.md`  
 **Deployment relationship:** Future capability; excluded from the restricted Stage 1 deployment  
-**Credential boundary:** Provider Broker proposed; Phase 1.4 Gate 10 remains NOT TESTED
+**Credential boundary:** Provider Broker proposed; Phase 1.4 Gate 10 remains NOT TESTED  
+**Current host project root:** `/home/deck/odysseus-box/` (host directory)  
+**Current Podman container:** `odysseus-box` (container object; same name, separate object)  
+**Container application root:** `/app/`
 
 ---
 
@@ -71,7 +74,7 @@ The following discovery milestones record the verified architectural findings. T
 
 ### 2.1 Project and runtime discovery
 
-**Historical discovery snapshot — not the current Stage 1 deployment.** The following values describe the earlier project/runtime inspected during the 56-step investigation. They must not be used as current deployment paths, access instructions or evidence that Distrobox is part of the present application runtime.
+**Historical discovery snapshot — not the current Stage 1 deployment.** The following values describe the earlier project/runtime inspected during the 56-step investigation. In that older environment, `/home/deck/OdysseusProject` was the project root and `odysseus-box` was the container name. Stage 1 replaced that host project-root layout with `/home/deck/odysseus-box/` while retaining `odysseus-box` as the Podman container name. Do not treat the two host paths as interchangeable or use the older path as a current instruction.
 
 Verified at that discovery snapshot:
 
@@ -97,6 +100,21 @@ cd /home/deck/OdysseusProject || exit 1
 ```
 
 The Steam Deck host Python is not the Odysseus project interpreter.
+
+**Current Stage 1 installation identity — authoritative for the present deployment**
+
+The old project root listed above is historical. Stage 1 now uses the same name, `odysseus-box`, for two separate objects:
+
+| Object | Current identity | Meaning |
+|---|---|---|
+| Host project root | `/home/deck/odysseus-box/` | Durable host directory created by the Stage 1 installer. It contains host-side deployment configuration, reports and backup locations. |
+| Podman container | `odysseus-box` | Running application container created from the pinned image. This is a container name, not a host directory. |
+| Container application root | `/app/` | Application filesystem root visible inside the container. |
+| Persistent application data | `odysseus-data` mounted at `/app/data/` | Podman-managed named volume for persistent application state. |
+| Internal network | `odysseus-internal` | Dedicated Podman internal network used by Stage 1. |
+| Host UI endpoint | `127.0.0.1:7011` | Loopback-only published application endpoint. |
+
+The host project root and the Podman container share a label but are **not the same object**. The project root is not mounted wholesale into the container. Host-side provider configuration/log directories proposed below remain host-side unless a separately reviewed architecture explicitly approves otherwise.
 
 ### 2.2 Existing project state
 
@@ -385,12 +403,14 @@ Expected permissions:
 - No API keys in prompts.
 - No API keys exposed to browser JavaScript.
 
-| Area | Location | Role | Stage 1 access |
+| Area | Location / identity | Role | Stage 1 status |
 |---|---|---|---|
+| Host deployment project root | `/home/deck/odysseus-box/` | Durable host directory; current Stage 1 deployment root | Created by installer; not mounted wholesale into the container |
+| Podman application container | `odysseus-box` | Running Odysseus application container | Current Stage 1 container; separate from the host directory with the same name |
+| Container application root | `/app/` | Application runtime and code | Inside the rootless Podman container |
+| Persistent application state | `/app/data/` (`odysseus-data` named volume) | Application database, session/authentication state and user data | Mounted into Odysseus; not a host-provider-credential store |
 | Host provider credentials | `/home/deck/.config/odysseus/providers/` | Existing managed provider key files, outside the repository | Host-side only; not mounted or exposed to the application container |
-| Host provider configuration/log area | `/home/deck/odysseus-box/providers/` | Proposed non-secret provider configuration and sanitized Broker logs | Proposed only; not created or mounted into the application container |
-| Odysseus application | `/app/` | Application runtime and code | Runs in the rootless Podman container; no direct host credential-file access |
-| Persistent application state | `/app/data/` (`odysseus-data` named volume) | Application database, session/authentication state and user data | Mounted into Odysseus for application state; not a host-provider-credential store |
+| Host provider configuration/log area | `/home/deck/odysseus-box/providers/` | Proposed non-secret provider configuration and sanitized Broker logs | Future directory; not created by Stage 1 and not mounted into the application container |
 | Provider Broker | Placement not selected | Future sole reader of host provider keys; performs approved provider requests | Disabled; Gate 10 NOT TESTED |
 
 The host credential store and the application's persistent data volume are separate storage domains. Do not copy provider keys into `/app/data` or expose the host credential directory through a container mount.
@@ -515,9 +535,11 @@ The architecture must support:
 
 Each provider should have a consistent configuration and logging location.
 
-### 4.2 Project-side provider directories
+### 4.2 Host project-root provider directories
 
-Proposed host-side organization for non-secret provider configuration and sanitized Broker logs:
+The Stage 1 host project root is `/home/deck/odysseus-box/`; the Podman container is separately named `odysseus-box`. This subsection describes a **future host directory beneath the project root**, not a directory inside the container.
+
+Proposed host-side organization for non-secret provider configuration and sanitized Broker logs. Stage 1 created the project root and its `config/`, `reports/` and `backups/` locations; it did **not** create this future `providers/` tree:
 
 ```text
 /home/deck/odysseus-box/providers/
@@ -952,6 +974,7 @@ The following rules apply throughout implementation.
 | Existing credential storage inspection | COMPLETE — historical discovery; current host/container access boundary documented separately |
 | Session header security finding | VERIFIED in the historical discovery; revalidate against the current approved source revision before implementation |
 | Provider status requirements | DEFINED |
+| Current Stage 1 identity | Host project root `/home/deck/odysseus-box/`; Podman container `odysseus-box`; application root `/app/` |
 | Current Stage 1 relationship | PROVIDER INTEGRATION EXCLUDED — no provider credentials exposed to the container, no Broker, provider API calls or external provider egress |
 | Seven-provider architecture | PROPOSED — FUTURE, subject to Gate 10 and separate approval |
 | Architecture documentation | THIS DOCUMENT |
