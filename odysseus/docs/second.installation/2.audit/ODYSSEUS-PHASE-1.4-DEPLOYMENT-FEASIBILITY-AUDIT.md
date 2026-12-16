@@ -2,7 +2,7 @@
 
 > **Canonical living audit · Second rebuild · ChatGPT continuity handoff**
 >
-> **Version:** 3.57  
+> **Version:** 3.58  
 > **Record date:** 2026-12-16  
 > **Status:** ACTIVE — IMPLEMENTATION AUTHORIZED WITH GATED EXECUTION; user authorization recorded in §18.6 (2026-12-16)  
 > **Canonical path:** `odysseus/docs/second.installation/2.audit/ODYSSEUS-PHASE-1.4-DEPLOYMENT-FEASIBILITY-AUDIT.md`
@@ -2821,7 +2821,7 @@ Only documents and outputs actually retrieved or recorded may be described as re
 
 **Project:** Odysseus second rebuild — Audit 2 / Phase 1.4 deployment feasibility.
 
-**Canonical version:** 3.57. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
+**Canonical version:** 3.58. The latest unchanged checkpoint archive is v3.20, preserved under archive/2026-11-08/. Functional runtime-test counter: **3/5 since v3.20**; no five-test snapshot is due yet.
 
 **Audit status:** ACTIVE — staged implementation authorized by the user's explicit decision on 2026-12-16. Gate statuses remain evidence-based and unchanged unless new tests justify a transition.
 
@@ -6175,12 +6175,14 @@ A failed acceptance test stops only the exact Stage 1 container and preserves th
 **Execution status:** script prepared and reviewed in source; it has **not** been run on the Deck. No image pull or host resource creation has yet occurred. The user has authorized installation, but runtime acceptance remains pending. Gate 6 remains OPEN and Gate 7 remains blocked until the exact image passes its runtime tests.
 
 Podman's [v6.0.2 `podman create` documentation](https://docs.podman.io/en/v6.0.2/markdown/podman-create.1.html) defines `--memory-swap` as the total memory-plus-swap ceiling and requires it to exceed `--memory`. The script sets `--memory=2147483648b` and `--memory-swap=2148532224b`, leaving exactly 1,048,576 bytes (1 MiB) for swap; it verifies `memory.swap.max=1048576` inside the container.
+The committed script's exact GitHub blob content SHA is `b540bc93edbebebfc0c575a1958b6c871fab05d5`. `bash -n` passed against that exact content in a separate validation environment. ShellCheck was unavailable and was not run. This validates Bash syntax only; it is not a Steam Deck execution or runtime acceptance result.
 ## 19. Change log
 
 Entries are ordered by version, newest first. Each row records one canonical-document revision; runtime-test results are distinguished from read-only reviews and documentation-only changes in the entry text.
 
 | Version | Date | Change |
 |---|---|---|
+| 3.58 | 2026-12-16 | Replaced the earlier oversized/duplicated installer artifact with a concise clean script, verified its exact GitHub blob SHA, and passed `bash -n` syntax validation against that exact content. ShellCheck unavailable; no Deck execution, image pull or host resource creation. |
 | 3.57 | 2026-12-16 | Added the exact Podman 6.0.2 `podman create` reference for total-memory-plus-swap semantics and recorded the byte-exact 2 GiB memory / 1 MiB swap calculation used by the Stage 1 script. |
 | 3.56 | 2026-12-16 | Reconciled the audit's top-level authority/verdict language with the user's explicit 2026-12-16 Stage 1 authorization. Clarified that authorization does not pass Gate 6/7 or admit later capabilities; historical no-authorization statements remain tied to their dated decisions. |
 | 3.55 | 2026-12-16 | Corrected the Stage 1 Podman memory-swap setting: Podman interprets --memory-swap as total memory plus swap and requires it to exceed --memory. The installer now sets 2049 MiB total against a 2048 MiB memory limit, capping swap at 1 MiB, and verifies memory.swap.max=1048576. |
