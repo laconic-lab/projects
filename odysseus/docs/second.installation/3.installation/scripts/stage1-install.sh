@@ -192,9 +192,9 @@ ENV
     --security-opt=no-new-privileges \
     --network="$NETWORK" \
     --publish "127.0.0.1:$PORT:7000" \
-    --memory=2g \
+    --memory=2147483648b \
     --cpus=2 \
-    --memory-swap=2049m \
+    --memory-swap=2148532224b \
     --pids-limit=128 \
     --restart=no \
     --stop-timeout=45 \
@@ -487,7 +487,7 @@ ENV
     --security-opt=no-new-privileges \
     --network="$NETWORK" \
     --publish "127.0.0.1:$PORT:7000" \
-    --memory=2g \
+    --memory=2147483648b \
     --cpus=2 \
     --pids-limit=128 \
     --restart=no \
